@@ -21,7 +21,7 @@ const TARGETS = {
     command: `curl -fsSL ${BASE}/install.sh | sh`,
   },
   windows: {
-    label: 'Windows',
+    label: 'Windows (Powershell)',
     shell: 'PowerShell',
     prompt: '>',
     command: `irm ${BASE}/install.ps1 | iex`,
