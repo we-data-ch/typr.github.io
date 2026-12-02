@@ -81,6 +81,21 @@
   border-color: var(--typr-accent);
 }
 
+.hint {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--typr-accent);
+}
+
+.hint code {
+  padding: 0.05rem 0.3rem;
+  border: 1px solid var(--typr-border-strong);
+  border-radius: 4px;
+  background: var(--ifm-background-surface-color);
+  font-size: 0.8rem;
+}
+
 .note {
   margin: 0.75rem 0 0;
   text-align: center;

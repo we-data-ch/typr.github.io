@@ -95,6 +95,12 @@ export default function InstallCommand(): ReactNode {
         </button>
       </div>
 
+      {target === 'windows' && (
+        <p className={styles.hint}>
+          Run this in PowerShell, not Command Prompt (<code>cmd.exe</code>).
+        </p>
+      )}
+
       <p className={styles.note}>
         One command, no admin rights, checksum verified.{' '}
         <Link to="/docs/reference/installation">Other ways to install</Link>
