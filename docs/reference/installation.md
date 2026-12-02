@@ -43,11 +43,10 @@ address is the one above, then confirm.
 | Tool | Command | Systems |
 |---|---|---|
 | Homebrew | `brew install we-data-ch/typr/typr` | macOS |
-| WinGet | `winget install we-data-ch.TypR` | Windows |
 | Scoop | `scoop bucket add typr https://github.com/we-data-ch/scoop-bucket`<br />`scoop install typr` | Windows |
 
 Updates then go through the same tool (`brew upgrade typr`,
-`winget upgrade we-data-ch.TypR`, `scoop update typr`).
+`scoop update typr`).
 
 ## 2. Check that it works
 
@@ -65,10 +64,43 @@ Then head to [Getting started](/docs/intro), or install your
 
 ## 3. Install R
 
-TypR compiles to R, so you also need a recent version of **R** to run the
-result. If you don't have it yet, follow
-[this guide](https://rstudio-education.github.io/hopr/starting.html) (it covers
-RStudio too).
+TypR compiles to R, so you also need **R** to run the result. If you already
+have it, there is nothing to do. If not, TypR can install it for you with
+[rig](https://rig.r-lib.org/), the R Installation Manager, **in your home
+directory and without administrator rights**:
+
+```bash
+typr setup-r
+```
+
+`typr` never installs R by itself: when it needs R and cannot find it, it stops
+and suggests this command. `typr setup-r` shows what it is about to download,
+asks for confirmation, then installs rig (checksum verified) and the latest
+release of R.
+
+| Option | Effect |
+|---|---|
+| `--version <spec>` | a specific R: `release`, `oldrel`, `4.4` (latest patch), `4.4.3` |
+| `--yes`, `-y` | do not ask (for CI); also skips rig's fallback fonts |
+| `--check` | only report; exit 1 if R is missing or does not match `--version` |
+
+Things worth knowing:
+
+- R lands in `~/.local/share/rig/r/<version>` and the `R`/`Rscript` links in
+  `~/.local/bin`. `typr` finds them even when that folder is not on your `PATH`.
+- The first time, rig adds `. "$HOME/.local/bin/rigenv"` to your `~/.profile`
+  (`typr` itself edits no profile). The first R installed becomes the default;
+  installing a second version does not change it.
+- Linux and macOS only for now. On Windows, install R from
+  [CRAN](https://cran.r-project.org/) or with
+  [rig](https://rig.r-lib.org/) yourself.
+- Prefer to do it by hand? Any R works: see
+  [this guide](https://rstudio-education.github.io/hopr/starting.html).
+
+A project can require a minimum R in its `uvr.toml`
+(`[project] r_version = ">=4.3"`). `typr check`, `typr build` and `typr run`
+then stop with the R found and the fix (`typr setup-r --version 4.3`) when it is
+too old. See [Manage R dependencies](/docs/howto/manage-r-dependencies).
 
 ## Options
 

@@ -28,7 +28,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'category',
       label: 'How-To Guides',
-      items: ['howto/type-r-functions', 'howto/interop-r6-s4', 'howto/use-dplyr-tidyr', 'howto/build-and-test', 'howto/manage-r-dependencies', 'howto/r-raw-blocks', 'howto/generics-signatures', 'howto/mcp-server', 'howto/shiny-integration'],
+      items: ['howto/type-r-functions', 'howto/interop-r6-s4', 'howto/use-dplyr-tidyr', 'howto/build-and-test', 'howto/manage-r-dependencies', 'howto/r-raw-blocks', 'howto/generics-signatures', 'howto/mcp-server', 'howto/shiny-integration', 'howto/describe-data'],
     },
     {
       type: 'category',
@@ -37,9 +37,12 @@ const sidebars: SidebarsConfig = {
         'reference/intro',
         'reference/installation',
         'reference/editor-setup',
+        'reference/block-graph',
         'reference/lexicon',
         'reference/bindings-mutation',
         'reference/types',
+        'reference/refinements',
+        'reference/schema',
         'reference/functions',
         'reference/records',
         'reference/unions-patterns',

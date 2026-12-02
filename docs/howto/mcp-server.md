@@ -50,11 +50,13 @@ Building from a local checkout of the compiler instead of installing it? Point
 
 | Tool | What it does |
 |---|---|
-| `check` | Type-checks TypR source in-process, returns `{ok, diagnostics[{code, message}]}` with stable `T0xx` (type errors) / `S0xx` (syntax errors) codes |
+| `check` | Type-checks TypR source in-process, returns `{ok, diagnostics[{code, message}], warnings}` with stable `T0xx` (type errors) / `S0xx` (syntax errors) codes. `warnings` reports faulty [`#! gen` annotations](../reference/schema.md#gen-annotations); they leave `ok` true |
 | `build` | Same as `check`, plus the transpiled R code (`r_code`) — produced even when there are type errors, so the assistant can inspect a best-effort translation while it fixes them |
-| `explain` | Takes a diagnostic `code` from `check`/`build` and returns a longer explanation plus a minimal before/after TypR example — for a curated subset of the most commonly hit codes. `found: false` means that code isn't covered yet; fall back to the diagnostic's own `message` |
+| `explain` | Takes a diagnostic `code` from `check`/`build` and returns a longer explanation plus a minimal before/after TypR example — for every code the compiler can produce. `found: false` means the code is declared but unreachable; fall back to the diagnostic's own `message` |
+| `schema` | Takes source code and returns `{ok, schema, diagnostics, warnings}`: the type declarations as JSON, in the format of [`typr schema`](../reference/schema.md). It describes data without containing any |
+| `docs_search` | Finds documentation pages by keyword (`refinement`, `schema`, `dplyr`...) and returns their title and URL |
 
-All three tools run without a filesystem or a project directory: no
+These tools run without a filesystem or a project directory: no
 `.typr_cache`, nothing written to disk. That also means they only see the
 source you pass them — for project-wide context (existing modules, types
 defined elsewhere) the assistant still needs the files themselves, the same
@@ -67,14 +69,19 @@ error. Ask for `explain({code: "T002"})` after a `check`/`build` call comes
 back with that code, and the assistant gets the longer story plus a working
 before/after pair, instead of guessing from the short message alone.
 
-The server also publishes two read-only **resources**:
+The server also publishes read-only **resources**:
 
 | Resource | What it holds |
 |---|---|
 | `typr://lexicon` | Every keyword, literal and primitive type, one line each — the same table as [Lexicon](../reference/lexicon.md) |
 | `typr://operators` | Every operator and sigil, with precedence — the same table as [Operators](../reference/operators.md) |
+| `typr://stdlib` | Typed signatures of the standard library |
+| `typr://pitfalls` | [Known pitfalls](../concepts/known-pitfalls.md) |
+| `typr://escape-hatches` | [Escape hatches](../reference/escape-hatches.md) |
+| `typr://cheatsheet` | [TypR vs R](../reference/cheatsheet.md), including refinements and data validation |
+| `typr://docs-index` | Every documentation page, with its URL |
 
-They exist for the moment a `check`/`build` diagnostic mentions a sigil or
+The lexicon and operator tables exist for the moment a `check`/`build` diagnostic mentions a sigil or
 operator the assistant does not recognize (`?B`, `%R`, `|>`) — it can read the
 resource and look the token up in the same turn, instead of guessing or
 leaving the session to search the docs site. Most MCP clients list resources

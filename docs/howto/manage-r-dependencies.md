@@ -10,6 +10,22 @@ A TypR project locks its R packages with [uvr](https://github.com/nbafrank/uvr),
 single-binary package manager for R. `typr` never installs a package behind your back:
 every installation is an explicit command.
 
+## Install R, then uvr
+
+uvr manages packages and needs an R to work with. If R is missing, `typr setup-r` installs it
+with [rig](https://rig.r-lib.org/) in your home directory (see [Installation](/docs/reference/installation#3-install-r)).
+Rule of thumb: rig installs **R**, uvr installs your **packages**; `typr` asks before using either.
+
+To require a minimum R version in the project, set it in `uvr.toml`:
+
+```toml
+[project]
+r_version = ">=4.3"
+```
+
+`typr check`, `typr build` and `typr run` refuse to start with an older R and tell you to run
+`typr setup-r --version 4.3`.
+
 ## Install uvr
 
 ```bash

@@ -51,6 +51,48 @@ Equivalent literal forms: `list{...}`, `record{...}`, `object{...}`, `:{...}`.
 
 See [Records & Constructors](records.md) for construction, spread, and named embedding.
 
+### Records that keep the caller's type
+
+When the same written-out record type appears in a parameter **and** in the return type, it is a
+*minimum*: the function accepts any record with at least those fields and returns the caller's own
+record, extra fields included.
+
+```typr
+let bump <- fn(x: list{a: int}): list{a: int} { x$a <- x$a + 1; x };
+
+let p <- bump(list(a = 1, b = true, name = "p"));
+let n: char <- p$name;   # `bump` gave back the caller's record, not a `list{a: int}`
+```
+
+The body only knows the fields written in the signature, so it must build its result from the
+parameter (`x`, or `list(...x, a = 2)`). Returning a fresh record is rejected:
+
+```typr compile_fail
+let bad <- fn(x: list{a: int}): list{a: int} { list(a = 2) };
+```
+
+To return a new record on purpose, say it with `exact`, the type of a record with *exactly* these
+fields, never widened:
+
+```typr
+let reset <- fn(x: list{a: int}): exact list{a: int} { list(a = 0) };
+let r <- reset(list(a = 1, b = true));
+let n: int <- r$a;   # `r$b` is rejected: `r` is closed
+```
+
+Data frames keep their columns the same way, and the number of rows comes from each annotation, so
+a filter keeps its columns and changes its height:
+
+```typr
+let positives <- fn(d: df[#N]{a: int}): df[#M]{a: int} { d };
+let d2 <- positives(data_frame(a = [1, -2], label = ["x", "y"]));
+let l <- d2$label;
+```
+
+Named aliases (`type Point <- list{...}`) are unchanged: `fn(p: Point): Point` is a plain function
+on `Point`. Two parameters of the same record type share one type; tag them (`list{a: int}@A`,
+`list{a: int}@B`) to make them independent. See [Records & Constructors](records.md).
+
 ### Tuples
 
 Tuples combine values of different types by position:
@@ -168,107 +210,18 @@ With an alias, `Person` and `list { name: char, age: int }` are interchangeable.
 
 ## Refined types
 
-A refined type is a base type narrowed by a property, written with `&`:
+A refined type is a base type narrowed by a property, written with `&`: a bound on a value
+(`int & (> 0) & (< 10)`) or on a length (`[char] & length(> 0)`).
 
-```typr noplayground
+```typr
 type Coordinates <- [num] & length(2);   # a vector of exactly two numbers
 let origin: Coordinates <- [0.0, 0.0];
 let n: int & (> 0) <- 3;                 # a strictly positive integer
 ```
 
-| Property | Applies to | Meaning |
-|---|---|---|
-| `length(n)` | vectors | exactly `n` elements. `[int] & length(5)` is the same type as `[5, int]`. |
-| `(> c)`, `(< c)` | `int`, `num` | every value is greater / less than the constant `c` |
-| `(>= c)`, `(<= c)` | `int`, `num` | every value is at least / at most `c` |
-| `length(> n)`, `length(>= n)`, `length(< n)`, `length(<= n)` | vectors | the number of elements lies in that range: `[int] & length(> 0)` is a non-empty vector |
-
-Properties combine: `int & (> 0) & (< 10)`. Order and repetition do not matter, and a
-combination that no value can satisfy is a compile error:
-
-```typr compile_fail
-let a: int & (> 10) & (< 5) <- 7;
-```
-
-Applying a property to a base that does not support it (`int & length(5)`, `chr & (> 0)`) is
-also an error.
-
-### Where the check happens
-
-A refinement is proven at compile time whenever the compiler can, and checked once, at run time,
-when it cannot. The check sits at the boundary, where a value enters a refined type: a `let`
-annotation, a function argument, a return value.
-
-```typr noplayground
-let read_point <- fn(): [num] { [3.0, 4.0] };
-let p: [num] & length(2) <- read_point();   # length unknown here: checked at run time
-let q: [num] & length(2) <- [1.0, 2.0];     # proven by the literal: no check
-```
-
-The first `let` becomes a call to a small helper from the generated prelude:
-
-```r
-p <- typr_refine_length(read_point(), 2L, "TypR/main.ty:2")
-```
-
-If the length is wrong, R stops with
-`Type refinement violation at TypR/main.ty:2: expected length 2, got 3`.
-Inside the function, the refined parameter is trusted: nothing is re-checked.
-
-### Narrowing by a condition
-
-Inside an `if`, the condition is itself a proof. The compiler reads it and refines the variables
-it mentions, in the `then` branch for the condition and in the `else` branch for its negation, so
-no run-time check is needed there:
-
-```typr noplayground
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let safe_first <- fn(v: [int]): int {
-  if (length(v) > 0) { first(v) } else { 0 }
-};
-let sqrt_pos <- fn(x: num & (> 0)): num { x };
-let clamp <- fn(x: num): num {
-  if (x > 0) { sqrt_pos(x) } else { 0.0 }
-};
-```
-
-In the `then` branches, `v` is known to be non-empty and `x` to be positive. Without the `if`, the call `first(v)` would check `length(v) > 0` at run time instead.
-
-The compiler understands these conditions:
-
-| Condition | Refines |
-|---|---|
-| `length(x) <op> n` | the length of the vector `x` |
-| `x <op> c` | the scalar `x` (`int` or `num`) |
-| `!cond` | swaps the two branches |
-| `(a) && (b)`, `(a) & (b)` | both hold in the `then` branch |
-| `(a) \|\| (b)` | both are false in the `else` branch |
-
-where `<op>` is one of `>`, `<`, `>=`, `<=`, `==`. Anything else is ignored: the branch is still
-valid, it just gets no extra information. The narrowing stays inside its branch and is gone after
-the `if`. Parenthesize each side of `&&` and `||`.
-
-### Generic bases
-
-A refinement can sit on a generic base. The generics are unified as usual; the refinement is
-decided against each argument at the call:
-
-```typr noplayground
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let sized <- fn(v: [3, char]): char { first(v) };   # length 3 proves length > 0: no check
-let unknown <- fn(v: [int]): int { first(v) };      # unproven: checked at run time
-```
-
-```typr compile_fail
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let empty <- fn(v: [0, char]): char { first(v) };   # length 0 can never be > 0
-```
-
-The same three outcomes apply as for concrete types: proven (no check), unproven (a run-time
-check on the argument), refuted (no signature matches).
-
-Operations that keep the property (`x + 1` on a `[5, int]`) keep the type. Functions the
-compiler knows nothing about return their declared type, without the refinement.
+A refinement is proven at compile time whenever the compiler can, and checked at run time when it
+cannot. See [Refinements](refinements.md) for the full syntax, narrowing by a condition,
+validators and limits.
 
 ---
 
