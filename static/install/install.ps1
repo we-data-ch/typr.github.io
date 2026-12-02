@@ -109,6 +109,26 @@ trap {
 # ---------------------------------------------------------------------------
 # HTTP
 #
+# Windows PowerShell 5.1 ne charge pas System.Net.Http au demarrage : sans
+# Add-Type, `[System.Net.Http.HttpClientHandler]` echoue avec "Unable to find
+# type". PowerShell 7 l'a toujours. On charge l'assembly a la premiere
+# utilisation, et seulement si le type manque : un Add-Type inutile peut
+# echouer sur un runtime qui a deja l'assemblee.
+function Initialize-Http {
+    if ('System.Net.Http.HttpClient' -as [type]) { return }
+
+    try {
+        Add-Type -AssemblyName System.Net.Http -ErrorAction Stop | Out-Null
+    }
+    catch {
+        Stop-Install "System.Net.Http est introuvable : $($_.Exception.Message)`n  Windows PowerShell 5.1 doit pouvoir charger cette assembly ;`n  verifiez que .NET Framework 4.5 ou plus recent est installe."
+    }
+
+    if (-not ('System.Net.Http.HttpClient' -as [type])) {
+        Stop-Install "System.Net.Http a ete charge, mais le type HttpClient reste introuvable."
+    }
+}
+
 # `HttpClient` plutot que `Invoke-WebRequest` : la classe .NET Framework est
 # presente a l'identique dans Windows PowerShell 5.1 et PowerShell 7, alors que
 # les parametres des cmdlets ont diverge entre les deux - `-UseBasicParsing`
@@ -116,6 +136,7 @@ trap {
 # differemment, ou n'existe pas. Ici il n'y a aucun drapeau a se tromper.
 function New-Client {
     param([bool] $AllowRedirect = $true)
+    Initialize-Http
     $handler = [System.Net.Http.HttpClientHandler]::new()
     $handler.AllowAutoRedirect = $AllowRedirect
     $client = [System.Net.Http.HttpClient]::new($handler)
