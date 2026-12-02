@@ -44,6 +44,23 @@ Point:{ ...source };    # "runtime" spread (structural) — one per constructor,
 
 ---
 
+## Records that keep the caller's type
+
+A record type written out in both a parameter and the return type is a minimum, and the caller's
+extra fields come back out. The full rules are in
+[Types](types.md#records-that-keep-the-callers-type); in short:
+
+```typr
+let bump <- fn(x: list{a: int}): list{a: int} { x$a <- x$a + 1; x };
+let p <- bump(list(a = 1, b = true));
+let b: bool <- p$b;
+```
+
+Build the result from the parameter (`list(...x, a = 2)`), or declare `: exact list{a: int}` to
+return a plain new record.
+
+---
+
 ## Named type embedding
 
 ```typr

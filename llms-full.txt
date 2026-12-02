@@ -2999,6 +2999,22 @@ A TypR project locks its R packages with [uvr](https://github.com/nbafrank/uvr),
 single-binary package manager for R. `typr` never installs a package behind your back:
 every installation is an explicit command.
 
+### Install R, then uvr
+
+uvr manages packages and needs an R to work with. If R is missing, `typr setup-r` installs it
+with [rig](https://rig.r-lib.org/) in your home directory (see [Installation](/docs/reference/installation#3-install-r)).
+Rule of thumb: rig installs **R**, uvr installs your **packages**; `typr` asks before using either.
+
+To require a minimum R version in the project, set it in `uvr.toml`:
+
+```toml
+[project]
+r_version = ">=4.3"
+```
+
+`typr check`, `typr build` and `typr run` refuse to start with an older R and tell you to run
+`typr setup-r --version 4.3`.
+
 ### Install uvr
 
 ```bash
@@ -3394,11 +3410,13 @@ Building from a local checkout of the compiler instead of installing it? Point
 
 | Tool | What it does |
 |---|---|
-| `check` | Type-checks TypR source in-process, returns `{ok, diagnostics[{code, message}]}` with stable `T0xx` (type errors) / `S0xx` (syntax errors) codes |
+| `check` | Type-checks TypR source in-process, returns `{ok, diagnostics[{code, message}], warnings}` with stable `T0xx` (type errors) / `S0xx` (syntax errors) codes. `warnings` reports faulty [`#! gen` annotations](../reference/schema.md#gen-annotations); they leave `ok` true |
 | `build` | Same as `check`, plus the transpiled R code (`r_code`) — produced even when there are type errors, so the assistant can inspect a best-effort translation while it fixes them |
-| `explain` | Takes a diagnostic `code` from `check`/`build` and returns a longer explanation plus a minimal before/after TypR example — for a curated subset of the most commonly hit codes. `found: false` means that code isn't covered yet; fall back to the diagnostic's own `message` |
+| `explain` | Takes a diagnostic `code` from `check`/`build` and returns a longer explanation plus a minimal before/after TypR example — for every code the compiler can produce. `found: false` means the code is declared but unreachable; fall back to the diagnostic's own `message` |
+| `schema` | Takes source code and returns `{ok, schema, diagnostics, warnings}`: the type declarations as JSON, in the format of [`typr schema`](../reference/schema.md). It describes data without containing any |
+| `docs_search` | Finds documentation pages by keyword (`refinement`, `schema`, `dplyr`...) and returns their title and URL |
 
-All three tools run without a filesystem or a project directory: no
+These tools run without a filesystem or a project directory: no
 `.typr_cache`, nothing written to disk. That also means they only see the
 source you pass them — for project-wide context (existing modules, types
 defined elsewhere) the assistant still needs the files themselves, the same
@@ -3411,14 +3429,19 @@ error. Ask for `explain({code: "T002"})` after a `check`/`build` call comes
 back with that code, and the assistant gets the longer story plus a working
 before/after pair, instead of guessing from the short message alone.
 
-The server also publishes two read-only **resources**:
+The server also publishes read-only **resources**:
 
 | Resource | What it holds |
 |---|---|
 | `typr://lexicon` | Every keyword, literal and primitive type, one line each — the same table as [Lexicon](../reference/lexicon.md) |
 | `typr://operators` | Every operator and sigil, with precedence — the same table as [Operators](../reference/operators.md) |
+| `typr://stdlib` | Typed signatures of the standard library |
+| `typr://pitfalls` | [Known pitfalls](../concepts/known-pitfalls.md) |
+| `typr://escape-hatches` | [Escape hatches](../reference/escape-hatches.md) |
+| `typr://cheatsheet` | [TypR vs R](../reference/cheatsheet.md), including refinements and data validation |
+| `typr://docs-index` | Every documentation page, with its URL |
 
-They exist for the moment a `check`/`build` diagnostic mentions a sigil or
+The lexicon and operator tables exist for the moment a `check`/`build` diagnostic mentions a sigil or
 operator the assistant does not recognize (`?B`, `%R`, `|>`) — it can read the
 resource and look the token up in the same turn, instead of guessing or
 leaving the session to search the docs site. Most MCP clients list resources
@@ -3638,6 +3661,134 @@ data.
 
 ---
 
+## Describe data with TypR
+
+One file of TypR types can be the single description of a dataset. From it you get a validator in
+R, a JSON schema for other tools, and something you can show an AI assistant that contains no data.
+
+### 1. Write the schema
+
+Create `schema.ty`. A `list { ... }` type describes one record; a data frame type describes a
+table.
+
+```typr
+type Address <- list { city: char, zip: char };
+
+type Sale <- list {
+  product: "cat_01" | "cat_02",
+  qty: int & (> 0) & (< 100),
+  price: num & (> 0),
+  discount: num & (>= 0) & (<= 1) | na,
+  tags: [char] & length(> 0),
+  address: Address
+};
+
+type Sales <- df[#N]{
+  product: "cat_01" | "cat_02",
+  qty: int & (> 0),
+  discount: num | na
+};
+
+let read_sale <- fn(raw: Any): Sale { raw as! Sale };
+```
+
+| You want to say | Write |
+|---|---|
+| a set of allowed strings | `"cat_01" \| "cat_02"` |
+| bounds on a number | `int & (> 0) & (< 100)` |
+| a non-empty list of values | `[char] & length(> 0)` |
+| the value may be missing | `num \| na` |
+| a nested record | a field whose type is another record |
+
+[Refinements](../reference/refinements.md) lists what can and cannot be expressed.
+
+### 2. Check it and validate real data
+
+```bash
+typr check schema.ty
+typr build schema.ty    # writes schema.R and its helper files in the current directory
+```
+
+The generated R defines a `validate_<Type>` function for each record and data frame type:
+
+```r
+source("schema.R")
+sales <- data.frame(product = "cat_01", qty = -2L, discount = NA)
+validate_Sales(sales)
+# Error: Validation failed for type Sales: column 'qty': Type refinement violation
+#        at validate_Sales: value -2 is out of bounds (0, Inf)
+```
+
+Inside TypR, `raw as! Sale` calls the same function.
+
+| Declared type | What the validator checks |
+|---|---|
+| `int`, `char`, `bool` | the R class, and no `NA` |
+| `num` | numeric (integers accepted), and no `NA` |
+| `T \| na`, `T \| null` | the checks of `T`, on the values present |
+| `"a" \| "b"` | every value is one of them |
+| `T & (> c)`, `[T] & length(...)` | the bounds |
+| `[T]` | every element |
+| a record | each field, without requiring an R class, so a list read from JSON is accepted |
+
+`NA` is rejected unless the type says `| na`. Generic fields, functions and tagged unions are only
+checked for presence. An alias that is neither a record nor a data frame, such as
+`type Qty <- int & (> 0);`, is checked wherever a field uses it, but has no validator of its own.
+
+R integers matter: a column read as `double` is rejected where the type says `int`. Convert it
+first (`as.integer`).
+
+### 3. Say how to generate synthetic rows
+
+Add `#! gen` lines above a type. They are metadata: they change neither typing nor the generated
+code.
+
+```typr
+#! gen product: category(poids = [3, 1])
+#! gen qty: poisson(lambda = 3)
+#! gen price: lognormal(meanlog = 1, sdlog = 0.4)
+#! gen discount: na = 0.05
+type Sale <- list {
+  product: "cat_01" | "cat_02",
+  qty: int & (> 0) & (< 100),
+  price: num & (> 0),
+  discount: num & (>= 0) & (<= 1) | na
+};
+```
+
+`typr check` warns when a line names a column that does not exist or a law that contradicts the
+type. TypR does not generate data itself: a generator reads the exported schema, draws values and
+keeps them inside the declared domain. See [the annotation syntax](../reference/schema.md#gen-annotations).
+
+### 4. Export it
+
+```bash
+typr schema schema.ty > schema.json
+```
+
+The [JSON format](../reference/schema.md) keeps the refinements, literal unions, `na` and the
+annotations. With these a tool can derive edge cases (the bounds, each literal, the shortest
+allowed vector, `NA` where permitted) without any annotation.
+
+### 5. What to share with an AI assistant
+
+| Share | Do not share |
+|---|---|
+| `schema.ty` or its JSON export, after reading it | the real data |
+| `#! gen` lines written by hand, or reviewed | extracts or samples of the real data |
+| synthetic rows drawn from the schema | statistics fitted on real data that nobody reviewed |
+
+The schema contains whatever you write in it. Before sharing, check that literal values, field
+names and annotation parameters reveal nothing: use neutral codes (`cat_01`) instead of customer
+or product names, and remember that an exact bound or weight copied from the data is information
+about the data.
+
+An assistant connected through [MCP](mcp-server.md) can call `check` and `schema` on the schema
+file alone. Analyses written against synthetic rows then run on the real data, because both satisfy
+the same types.
+
+---
+
 ## Reference
 
 ### Going further
@@ -3689,11 +3840,10 @@ address is the one above, then confirm.
 | Tool | Command | Systems |
 |---|---|---|
 | Homebrew | `brew install we-data-ch/typr/typr` | macOS |
-| WinGet | `winget install we-data-ch.TypR` | Windows |
 | Scoop | `scoop bucket add typr https://github.com/we-data-ch/scoop-bucket``scoop install typr` | Windows |
 
 Updates then go through the same tool (`brew upgrade typr`,
-`winget upgrade we-data-ch.TypR`, `scoop update typr`).
+`scoop update typr`).
 
 ### 2. Check that it works
 
@@ -3711,10 +3861,43 @@ Then head to [Getting started](/docs/intro), or install your
 
 ### 3. Install R
 
-TypR compiles to R, so you also need a recent version of **R** to run the
-result. If you don't have it yet, follow
-[this guide](https://rstudio-education.github.io/hopr/starting.html) (it covers
-RStudio too).
+TypR compiles to R, so you also need **R** to run the result. If you already
+have it, there is nothing to do. If not, TypR can install it for you with
+[rig](https://rig.r-lib.org/), the R Installation Manager, **in your home
+directory and without administrator rights**:
+
+```bash
+typr setup-r
+```
+
+`typr` never installs R by itself: when it needs R and cannot find it, it stops
+and suggests this command. `typr setup-r` shows what it is about to download,
+asks for confirmation, then installs rig (checksum verified) and the latest
+release of R.
+
+| Option | Effect |
+|---|---|
+| `--version <spec>` | a specific R: `release`, `oldrel`, `4.4` (latest patch), `4.4.3` |
+| `--yes`, `-y` | do not ask (for CI); also skips rig's fallback fonts |
+| `--check` | only report; exit 1 if R is missing or does not match `--version` |
+
+Things worth knowing:
+
+- R lands in `~/.local/share/rig/r/<version>` and the `R`/`Rscript` links in
+  `~/.local/bin`. `typr` finds them even when that folder is not on your `PATH`.
+- The first time, rig adds `. "$HOME/.local/bin/rigenv"` to your `~/.profile`
+  (`typr` itself edits no profile). The first R installed becomes the default;
+  installing a second version does not change it.
+- Linux and macOS only for now. On Windows, install R from
+  [CRAN](https://cran.r-project.org/) or with
+  [rig](https://rig.r-lib.org/) yourself.
+- Prefer to do it by hand? Any R works: see
+  [this guide](https://rstudio-education.github.io/hopr/starting.html).
+
+A project can require a minimum R in its `uvr.toml`
+(`[project] r_version = ">=4.3"`). `typr check`, `typr build` and `typr run`
+then stop with the R found and the fix (`typr setup-r --version 4.3`) when it is
+too old. See [Manage R dependencies](/docs/howto/manage-r-dependencies).
 
 ### Options
 
@@ -4003,6 +4186,378 @@ once the plugin is installed.
 
 ---
 
+## Block graph
+
+`typr graph` turns a type-checked TypR file into a **block graph**: the program
+broken into typed blocks, connected by ports, data wires, and semantic relations.
+It is a reading tool for code review, teaching, and tooling — not a build step,
+and nothing it produces is fed back into the generated R.
+
+<!-- truncate -->
+
+### Quick start
+
+```bash
+typr graph TypR/main.ty                 # full block map as JSON
+typr graph --format dot TypR/main.ty    # one Graphviz level
+```
+
+`typr graph` re-parses and re-type-checks the file you give it, so a file that
+fails `typr check` fails here too, with the same diagnostics, before any graph is
+produced. It reads one file at a time: cross-file `import`/`use` resolution is
+not expanded, although an in-file `module M { ... }` is a block of its own.
+
+### A first graph
+
+For `let sq <- fn(n: int): int { n * n };`:
+
+```bash
+typr graph --format dot --focus val:sq sq.ty
+```
+
+produces one level around `val:sq`:
+
+```dot
+digraph "val:sq" {
+  rankdir=LR;
+  node [shape=record, fontsize=10];
+  "val:sq" [label="{<n> n}|sq|{<out> out}"];
+  "val:sq/#0" [label="{<lhs> lhs|<rhs> rhs}|*|{<out> out}"];
+  "val:sq":"n" -> "val:sq/#0":"lhs";
+  "val:sq":"n" -> "val:sq/#0":"rhs";
+}
+```
+
+Read it as: `sq` is a `Function` block with an input port `n` and an output
+port `out`; its body contains one `Operator` block for `*`; both operands of the
+operator are wired from `sq`'s `n` port. Pipe the DOT through Graphviz to get an
+image:
+
+```bash
+typr graph --format dot --focus val:sq sq.ty | dot -Tsvg > sq.svg
+```
+
+### Anatomy of a block
+
+Every block carries the same fields:
+
+| Field | Meaning |
+|---|---|
+| `key` | Stable identity — a [`BlockKey`](#block-keys) such as `val:norm2` |
+| `kind` | One of the [block kinds](#block-kinds) |
+| `name` | Source-level name, operator symbol, or member name; absent when anonymous |
+| `span` | File and byte offsets, when the block comes from source text |
+| `type` | Pretty-printed TypR type, when one was recorded |
+| `inputs` / `outputs` | Ports consumed and produced by the block |
+| `origin` | `User` for source blocks, `Std` for synthesized library/primitive blocks |
+| `body` | `children` and `wires`, absent for leaf blocks |
+
+A port has a `name`, an optional `type`, an `implicit` flag, and a
+`visibility`. An implicit input is one the block did not declare in source: a
+captured free variable, a loop-state pair, or a name bound by a `match` pattern.
+`visibility` is part of the JSON contract; the current builder only emits public
+ports.
+
+A wire connects a source port to a consuming input port **inside one body**. The
+source is usually a definition's output port, but it can also be an enclosing
+boundary's parameter or capture port. A bare variable read does not get its own
+block: it becomes a direct wire from its definition (or from the enclosing
+boundary's capture port) to the consuming input. This is why `sq`'s two `n` reads
+in the example above are wires, not child blocks.
+
+### Block keys
+
+A `BlockKey` is the semantic identity of a block. It is what `--focus` accepts
+and what `typr graph diff` pairs blocks by, so it is designed to survive an
+edit that does not rename or move the declaration.
+
+| Prefix | Namespace | Examples |
+|---|---|---|
+| `val:` | Values, functions, modules, anonymous statements | `val:norm2`, `val:Math/pi_approx`, `val:#2` |
+| `type:` | Aliases, interfaces, primitive type blocks | `type:Point`, `type:Printable`, `type:int` |
+| `std:` | Synthesized stdlib/R references | `std:mean`, `std:@unresolved-foo` |
+| `r:` | Reserved for R-package symbols | — |
+
+The synthetic root of a whole file is `val:@program`; its body lists the
+top-level blocks. Top-level declarations live directly under their namespace
+(`val:norm2`, not `val:@program/norm2`). Nested segments are added one at a
+time:
+
+| Form | Meaning | Example |
+|---|---|---|
+| `/<name>` | A named child (`let`, parameter, module member) | `val:norm2/a` |
+| `/<role>` | A fixed structural role | `val:norm2/#1/rhs/arg0` |
+| `/#N` | An anonymous child, by position | `val:norm2/#1` |
+| `/name(Type)` | An overload, disambiguated by its first parameter type | `val:show(Point)` |
+
+Because the key encodes position and names, renaming a declaration or moving a
+statement produces a removed block plus an added block, not a “modified” one.
+That is deliberate: it keeps the diff honest about identity.
+
+### Block kinds
+
+| Kind | What it represents |
+|---|---|
+| `Program` | The synthetic whole-file root, `val:@program` |
+| `Literal` | Numbers, integers, booleans, strings, `Null`, `NA`, empty values |
+| `Operator` | A binary or unary operator, with `lhs`/`rhs` or `value` inputs |
+| `Apply` | A function call: `callee`, `arg0`, `arg1`… inputs and one `out` |
+| `Scope` | A braced scope, or one `match` branch |
+| `Function` | A named `fn` or a lambda, with parameters and an `out` port |
+| `Record` | A record literal or constructor call, with one port per field |
+| `Access` | A field access `x$field`: a `value` input and a field-named output |
+| `TypeDecl` | A `type X <- ...` declaration |
+| `TypeExpr` | A type leaf: record field, interface method, or primitive |
+| `Interface` | A `type I <- interface { ... }` declaration |
+| `If` | A conditional, with `cond`, a `then` child, and an `else` child |
+| `Tuple` | A tuple, with one `elemN` input and output per element |
+| `Array` | An array or vector, with one `elemN` input per element |
+| `Opaque` | A construct with no dedicated shape, or a synthesized reference |
+| `Loop` | A `for`, `while`, or bare `loop`, including its state ports |
+| `Match` | A `match` expression, with one `branchN` child per arm |
+| `Module` | An in-file `module M { ... }` |
+| `RCode` | A raw R block, `@extern` body, or other opaque R boundary |
+| `Comment` | A `# …` line; the comment text is the block's `name` |
+
+A `TypeDecl` lists its record fields as body children and the methods discovered
+for its type as output ports. An `Interface` lists its required methods as body
+children. A `Module` keeps every member as a body child — privacy is enforced
+only on its outputs: only `@pub` members get a port.
+
+### Relations
+
+Wires describe dataflow inside a block. **Relations** describe facts *between*
+blocks and are not wires:
+
+| Kind | From → To | Meaning |
+|---|---|---|
+| `Ref` | any block → definition | A name reference or call, on a named port |
+| `HasType` | any block → type block | The block has this type, inferred or annotated |
+| `TypePosition` | function → type block | The type appears at parameter position `index` |
+| `Satisfies` | `TypeDecl` → `Interface` | Structural interface satisfaction, with evidence |
+| `DeclaredAs` | `TypeDecl` → `Interface` | The interface is named in an intersection alias |
+| `Subtype` | `TypeDecl` → `TypeDecl` | A structural subtype relation |
+| `Instantiates` | `Apply` → generic `Function` | The call site binds the callee's type parameters |
+
+`Ref` carries two extras:
+
+- `port` says which input the reference feeds (`callee`, `sq`, `value`…). A
+  call's `callee` reference always points at the real definition, never at a
+  capture port.
+- `confidence` is `exact`, `by_name`, or `ambiguous`. `exact` means one
+  candidate, or several narrowed to one by the first argument's type; `by_name`
+  means a name-only match; `ambiguous` means several overloads still match.
+
+`Satisfies` carries the pedagogical payload — not just *that* a type satisfies
+an interface, but which method provides each requirement:
+
+```json
+{
+  "kind": "Satisfies",
+  "from": "type:Point",
+  "to": "type:Printable",
+  "evidence": [
+    { "requires": "show: fn(a: SELF) -> char", "provided_by": "val:show" }
+  ]
+}
+```
+
+`provided_by` is the free function block that supplies the method, or the
+`TypeDecl` itself when the requirement is met structurally (for example a record
+field read as a getter). The method set of a type is discovered by looking for
+top-level functions whose **first** parameter has that type — there is no
+separate `impl` declaration.
+
+### Views and projections
+
+The default view is the full block map. These options reshape it:
+
+| Option | Effect |
+|---|---|
+| `--format json` | The complete block map (default) |
+| `--format dot` | One level rendered with Graphviz; wires are solid, `Ref` edges dashed |
+| `--focus <BlockKey>` | One block plus its direct children, and every relation touching them |
+| `--projection deps` | Top-level blocks plus flattened `Ref` edges |
+| `--projection types` | `TypeDecl`/`Interface` blocks plus type relations |
+
+`--format dot` defaults to the program root. Anywhere else, pass `--focus` (a
+key printed by a previous `--format json` run).
+
+The `deps` projection drops every body, keeps top-level blocks (not the
+synthetic `Program` root), and collapses each `Ref` chain to an edge between its
+two nearest top-level ancestors. Duplicate edges are merged and self-loops are
+dropped, so `norm2/a → sq` and `norm2/#1/rhs → sq` become one
+`val:norm2 → val:sq` edge. Export this view when you want an architecture
+overview for another renderer.
+
+The `types` projection keeps `TypeDecl`/`Interface` blocks and every block
+touched by a type relation, drops bodies, and keeps only `HasType`,
+`TypePosition`, `Satisfies`, `DeclaredAs`, and `Subtype`. It is the type-level
+map, not the value-level one.
+
+A projection applies before `--focus` and before the output format. It also
+drops every body — and the `deps` view drops the synthetic program root — so a
+projected graph is a flat map of blocks and relations: consume it as JSON.
+`--format dot` renders one level of the unprojected graph and needs a `--focus`
+key for any level other than the root.
+
+```bash
+typr graph --projection deps --format json TypR/main.ty
+typr graph --projection types --format json TypR/main.ty
+```
+
+### Comparing two versions
+
+`typr graph diff` builds both files independently — they need not be related by
+git history — and pairs blocks by `BlockKey`:
+
+```bash
+typr graph diff old.ty new.ty
+```
+
+For a program where `let msg <- "hi";` became `let msg <- 1;`:
+
+```text
++ type:int
+- type:char
+~ val:msg
+    type: "hi" -> 1
+```
+
+`+` is an added block, `-` a removed one, and `~` a block present in both that
+changed. The tracked attributes are:
+
+- `kind` and `name`;
+- `type`;
+- `captures` — the implicit input ports;
+- `interface` — the `Satisfies` and `DeclaredAs` targets of a `TypeDecl`.
+
+Body-only edits are not reported on the enclosing block: they show up as inner
+blocks being added or removed. Wire-level and `Ref`-level diffing is deliberately
+out of scope. `--format json` emits the same result as a machine contract:
+
+```json
+{
+  "added": ["type:int"],
+  "removed": ["type:char"],
+  "modified": [
+    { "key": "val:msg", "type": ["\"hi\"", "1"] }
+  ]
+}
+```
+
+### JSON contract
+
+The top-level shape is:
+
+| Field | Value |
+|---|---|
+| `format` | Always `typr-block-graph` |
+| `version` | `1`; incompatible changes bump it |
+| `root` | The root block key, normally `val:@program` |
+| `blocks` | A map from `BlockKey` to block, sorted by key |
+| `relations` | An array of relations in builder order |
+
+A complete graph for `let x <- 1;`:
+
+```json
+{
+  "format": "typr-block-graph",
+  "version": 1,
+  "root": "val:@program",
+  "blocks": {
+    "type:int": {
+      "key": "type:int",
+      "kind": "TypeExpr",
+      "name": "int",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "int",
+          "implicit": false,
+          "visibility": "Public"
+        }
+      ],
+      "origin": "Std"
+    },
+    "val:@program": {
+      "key": "val:@program",
+      "kind": "Program",
+      "inputs": [],
+      "outputs": [],
+      "origin": "User",
+      "body": {
+        "children": ["val:x", "type:int"],
+        "wires": []
+      }
+    },
+    "val:x": {
+      "key": "val:x",
+      "kind": "Literal",
+      "name": "x",
+      "span": { "file": "x.ty", "start": 9, "end": 12 },
+      "type": "1",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "out",
+          "type": "1",
+          "implicit": false,
+          "visibility": "Public"
+        }
+      ],
+      "origin": "User"
+    }
+  },
+  "relations": [
+    { "kind": "HasType", "from": "val:x", "to": "type:int" }
+  ]
+}
+```
+
+Two details make the JSON easier to read:
+
+- A literal's `type` is the **value** text (`"1"`, `"hi"`), while its `HasType`
+  relation points at the primitive type block (`type:int`, `type:char`). The
+  primitive blocks themselves are synthesized with `origin: "Std"`.
+- `span.file` is best-effort and follows the parser's own help data; it can be
+  empty for a top-level node even when its children carry a path.
+
+### Scope and current limits
+
+- **One file at a time.** Cross-file `import`/`use` is not resolved; the graph
+  sees only the file you pass. In-file modules are supported.
+- **Best-effort name resolution.** There is no separate name-resolution pass:
+  names are resolved against the final type context, and stdlib/R functions
+  become synthetic `std:` `Opaque` blocks. A name that type-checking accepted
+  but this pass cannot find becomes `std:@unresolved-<name>` — it should not
+  happen on code that passed `typr check`.
+- **Structural interfaces.** A type's methods are the top-level functions whose
+  first parameter has that type; `Satisfies` computes the same structural check
+  the type checker uses and reports per-method evidence.
+- **Simplified structure.** Pattern-destructuring `let` bindings are built
+  anonymously, loop state only tracks direct `x <- ...` reassignments, and
+  reassignments carry no version label — the graph shows the last binding, not
+  every historical one.
+- **Total, not exhaustive.** Every construct that passes `typr check` produces
+  a graph without panicking; constructs with no dedicated shape fall back to
+  `Opaque` rather than failing.
+- **Not the typed IR.** `typr ir` is the debug-only, unstable intermediate
+  representation read by non-R backends. `typr graph` is the stable, versioned
+  JSON view for humans and tools.
+
+### See also
+
+- [Modules & Imports](/docs/reference/modules) — the module boundary the graph
+  exposes through its outputs.
+- [Interfaces](/docs/reference/interfaces) — the `Satisfies` and `DeclaredAs`
+  relations in language terms.
+- [Types](/docs/reference/types) — the type names that appear in `HasType`
+  relations.
+
+---
+
 ## Lexicon & Literals
 
 This page covers the fundamental tokens and literal types in TypR.
@@ -4089,6 +4644,9 @@ let y <- 3..twice();
 ```typr
 # This is a comment
 ```
+
+A line starting with `#!` above a type declaration is a metadata annotation: it never affects
+typing, and [`typr schema`](schema.md) exports it. `#! gen` lines are checked, with warnings only.
 
 Only `#` is recognized. There is **no** `//` syntax — a `.ty` file containing `//` will fail silently (see [Known Pitfalls](../concepts/known-pitfalls)).
 
@@ -4232,6 +4790,20 @@ Reserved for future kinds and **not parsed today**: `~`, `&`, `!`. Each is alrea
 
 ---
 
+### Refinement properties
+
+Written after a type with `&`. They are built from `length` and the comparison operators:
+
+| Property | Applies to | Example |
+|---|---|---|
+| `(> c)`, `(>= c)`, `(< c)`, `(<= c)` | `int`, `num` | `int & (> 0) & (< 10)` |
+| `length(n)` | vectors, data frames | `[num] & length(2)` |
+| `length(> n)`, `length(>= n)`, `length(< n)`, `length(<= n)` | vectors, data frames | `[char] & length(> 0)` |
+
+`!=`, `==` and free predicates are not refinements. See [Refinements](refinements.md).
+
+---
+
 ### Where these tables come from
 
 TypR's lexemes are described once, in the compiler
@@ -4361,6 +4933,48 @@ Equivalent literal forms: `list{...}`, `record{...}`, `object{...}`, `:{...}`.
 
 See [Records & Constructors](records.md) for construction, spread, and named embedding.
 
+#### Records that keep the caller's type
+
+When the same written-out record type appears in a parameter **and** in the return type, it is a
+*minimum*: the function accepts any record with at least those fields and returns the caller's own
+record, extra fields included.
+
+```typr
+let bump <- fn(x: list{a: int}): list{a: int} { x$a <- x$a + 1; x };
+
+let p <- bump(list(a = 1, b = true, name = "p"));
+let n: char <- p$name;   # `bump` gave back the caller's record, not a `list{a: int}`
+```
+
+The body only knows the fields written in the signature, so it must build its result from the
+parameter (`x`, or `list(...x, a = 2)`). Returning a fresh record is rejected:
+
+```typr compile_fail
+let bad <- fn(x: list{a: int}): list{a: int} { list(a = 2) };
+```
+
+To return a new record on purpose, say it with `exact`, the type of a record with *exactly* these
+fields, never widened:
+
+```typr
+let reset <- fn(x: list{a: int}): exact list{a: int} { list(a = 0) };
+let r <- reset(list(a = 1, b = true));
+let n: int <- r$a;   # `r$b` is rejected: `r` is closed
+```
+
+Data frames keep their columns the same way, and the number of rows comes from each annotation, so
+a filter keeps its columns and changes its height:
+
+```typr
+let positives <- fn(d: df[#N]{a: int}): df[#M]{a: int} { d };
+let d2 <- positives(data_frame(a = [1, -2], label = ["x", "y"]));
+let l <- d2$label;
+```
+
+Named aliases (`type Point <- list{...}`) are unchanged: `fn(p: Point): Point` is a plain function
+on `Point`. Two parameters of the same record type share one type; tag them (`list{a: int}@A`,
+`list{a: int}@B`) to make them independent. See [Records & Constructors](records.md).
+
 #### Tuples
 
 Tuples combine values of different types by position:
@@ -4478,107 +5092,18 @@ With an alias, `Person` and `list { name: char, age: int }` are interchangeable.
 
 ### Refined types
 
-A refined type is a base type narrowed by a property, written with `&`:
+A refined type is a base type narrowed by a property, written with `&`: a bound on a value
+(`int & (> 0) & (< 10)`) or on a length (`[char] & length(> 0)`).
 
-```typr noplayground
+```typr
 type Coordinates <- [num] & length(2);   # a vector of exactly two numbers
 let origin: Coordinates <- [0.0, 0.0];
 let n: int & (> 0) <- 3;                 # a strictly positive integer
 ```
 
-| Property | Applies to | Meaning |
-|---|---|---|
-| `length(n)` | vectors | exactly `n` elements. `[int] & length(5)` is the same type as `[5, int]`. |
-| `(> c)`, `(< c)` | `int`, `num` | every value is greater / less than the constant `c` |
-| `(>= c)`, `(<= c)` | `int`, `num` | every value is at least / at most `c` |
-| `length(> n)`, `length(>= n)`, `length(< n)`, `length(<= n)` | vectors | the number of elements lies in that range: `[int] & length(> 0)` is a non-empty vector |
-
-Properties combine: `int & (> 0) & (< 10)`. Order and repetition do not matter, and a
-combination that no value can satisfy is a compile error:
-
-```typr compile_fail
-let a: int & (> 10) & (< 5) <- 7;
-```
-
-Applying a property to a base that does not support it (`int & length(5)`, `chr & (> 0)`) is
-also an error.
-
-#### Where the check happens
-
-A refinement is proven at compile time whenever the compiler can, and checked once, at run time,
-when it cannot. The check sits at the boundary, where a value enters a refined type: a `let`
-annotation, a function argument, a return value.
-
-```typr noplayground
-let read_point <- fn(): [num] { [3.0, 4.0] };
-let p: [num] & length(2) <- read_point();   # length unknown here: checked at run time
-let q: [num] & length(2) <- [1.0, 2.0];     # proven by the literal: no check
-```
-
-The first `let` becomes a call to a small helper from the generated prelude:
-
-```r
-p <- typr_refine_length(read_point(), 2L, "TypR/main.ty:2")
-```
-
-If the length is wrong, R stops with
-`Type refinement violation at TypR/main.ty:2: expected length 2, got 3`.
-Inside the function, the refined parameter is trusted: nothing is re-checked.
-
-#### Narrowing by a condition
-
-Inside an `if`, the condition is itself a proof. The compiler reads it and refines the variables
-it mentions, in the `then` branch for the condition and in the `else` branch for its negation, so
-no run-time check is needed there:
-
-```typr noplayground
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let safe_first <- fn(v: [int]): int {
-  if (length(v) > 0) { first(v) } else { 0 }
-};
-let sqrt_pos <- fn(x: num & (> 0)): num { x };
-let clamp <- fn(x: num): num {
-  if (x > 0) { sqrt_pos(x) } else { 0.0 }
-};
-```
-
-In the `then` branches, `v` is known to be non-empty and `x` to be positive. Without the `if`, the call `first(v)` would check `length(v) > 0` at run time instead.
-
-The compiler understands these conditions:
-
-| Condition | Refines |
-|---|---|
-| `length(x) <op> n` | the length of the vector `x` |
-| `x <op> c` | the scalar `x` (`int` or `num`) |
-| `!cond` | swaps the two branches |
-| `(a) && (b)`, `(a) & (b)` | both hold in the `then` branch |
-| `(a) \|\| (b)` | both are false in the `else` branch |
-
-where `<op>` is one of `>`, `<`, `>=`, `<=`, `==`. Anything else is ignored: the branch is still
-valid, it just gets no extra information. The narrowing stays inside its branch and is gone after
-the `if`. Parenthesize each side of `&&` and `||`.
-
-#### Generic bases
-
-A refinement can sit on a generic base. The generics are unified as usual; the refinement is
-decided against each argument at the call:
-
-```typr noplayground
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let sized <- fn(v: [3, char]): char { first(v) };   # length 3 proves length > 0: no check
-let unknown <- fn(v: [int]): int { first(v) };      # unproven: checked at run time
-```
-
-```typr compile_fail
-let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
-let empty <- fn(v: [0, char]): char { first(v) };   # length 0 can never be > 0
-```
-
-The same three outcomes apply as for concrete types: proven (no check), unproven (a run-time
-check on the argument), refuted (no signature matches).
-
-Operations that keep the property (`x + 1` on a `[5, int]`) keep the type. Functions the
-compiler knows nothing about return their declared type, without the refinement.
+A refinement is proven at compile time whenever the compiler can, and checked at run time when it
+cannot. See [Refinements](refinements.md) for the full syntax, narrowing by a condition,
+validators and limits.
 
 ---
 
@@ -4609,6 +5134,361 @@ Explicit types can be added incrementally where clarity or safety is critical.
 | Union | `T1 \| T2` | no default constructor |
 | Tagged | `.Tag(T) \| .Tag2` | `.Some(42)`, `.None` |
 | Alias | `type Name = T` | `type Person = list { ... }` |
+
+---
+
+## Refinements (refined types)
+
+## Refinements
+
+A refinement narrows a base type with a property, written with `&`:
+
+```typr
+type Coordinates <- [num] & length(2);        # exactly two numbers
+type Quantity <- int & (> 0) & (< 100);       # an integer from 1 to 99
+type Rate <- num & (>= 0) & (<= 1);           # a number from 0 to 1
+type Tags <- [char] & length(> 0);            # a non-empty vector of strings
+
+let origin: Coordinates <- [0.0, 0.0];
+let quantity: Quantity <- 3;
+```
+
+### Syntax
+
+A property bears on one of two **measures**: the value of a scalar, or the length of a vector.
+
+| Property | Applies to | Meaning |
+|---|---|---|
+| `(> c)`, `(< c)` | `int`, `num` | the value is greater / less than `c` |
+| `(>= c)`, `(<= c)` | `int`, `num` | the value is at least / at most `c` |
+| `length(n)` | vectors, data frames | exactly `n` elements (rows for a data frame). `[int] & length(5)` is the same type as `[5, int]`. |
+| `length(> n)`, `length(>= n)`, `length(< n)`, `length(<= n)` | vectors, data frames | the length lies in that range |
+
+The bound is a number written in the type. Properties combine: `int & (> 0) & (< 10)`. Order and
+repetition do not matter, since each measure keeps a single interval. A combination that no value
+can satisfy is a compile error:
+
+```typr compile_fail
+let a: int & (> 10) & (< 5) <- 7;
+```
+
+So is a property on a base that does not support it, such as `char & length(> 0)`,
+`bool & (> 0)` or `[int] & (> 0)`:
+
+```typr compile_fail
+type Name <- char & length(> 0);
+```
+
+A property written after `[T]` bears on the vector, not on its elements. To bound the elements,
+name the refined type and use it as the element type:
+
+```typr
+type Positive <- int & (> 0);
+type Basket <- list { quantities: [Positive] };
+
+let read_basket <- fn(raw: Any): Basket { raw as! Basket };   # checks every element
+```
+
+The validator checks every element, but the compiler does not prove an element bound from a
+literal: `let a: [Positive] <- [1, 2];` is rejected.
+
+### Compile time and run time
+
+Each time a value enters a refined type, the compiler does one of three things:
+
+| The compiler can… | Result |
+|---|---|
+| prove the property | no check in the generated code |
+| prove it false | compile error |
+| neither | one run-time check in the generated R |
+
+```typr compile_fail
+let quantity: int & (> 0) <- -3;
+```
+
+The run-time check sits at the boundary: a `let` annotation, a function argument, a return value.
+
+```typr noplayground
+let read_point <- fn(): [num] { [3.0, 4.0] };
+let p: [num] & length(2) <- read_point();   # length unknown here: checked at run time
+let q: [num] & length(2) <- [1.0, 2.0];     # proven by the literal: no check
+```
+
+The first `let` becomes a call to a small helper from the generated prelude:
+
+```r
+p <- typr_refine_length(read_point(), 2L, "TypR/main.ty:2")
+```
+
+If the length is wrong, R stops with
+`Type refinement violation at TypR/main.ty:2: expected length 2, got 3`.
+Inside a function, a refined parameter is trusted: nothing is re-checked.
+
+A field given to a record constructor gets no run-time check: it must be proven.
+
+```typr compile_fail
+type Sale <- list { quantity: int & (> 0) };
+let make <- fn(n: int): Sale { Sale:{ quantity = n } };   # nothing proves n > 0
+```
+
+Prove it with a condition, or require it from the caller:
+
+```typr
+type Sale <- list { quantity: int & (> 0) };
+let make <- fn(n: int): Sale {
+  if (n > 0) { Sale:{ quantity = n } } else { Sale:{ quantity = 1 } }
+};
+```
+
+### Narrowing by a condition
+
+Inside an `if`, the condition is itself a proof. The compiler reads it and refines the variables
+it mentions, in the `then` branch for the condition and in the `else` branch for its negation:
+
+```typr noplayground
+let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
+let safe_first <- fn(v: [int]): int {
+  if (length(v) > 0) { first(v) } else { 0 }
+};
+let sqrt_pos <- fn(x: num & (> 0)): num { x };
+let clamp <- fn(x: num): num {
+  if (x > 0) { sqrt_pos(x) } else { 0.0 }
+};
+```
+
+In the `then` branches, `v` is known to be non-empty and `x` to be positive. Without the `if`, the
+call `first(v)` would check `length(v) > 0` at run time instead.
+
+The compiler understands these conditions:
+
+| Condition | Refines |
+|---|---|
+| `length(x) <op> n` | the length of the vector `x` |
+| `x <op> c` | the scalar `x` (`int` or `num`) |
+| `!cond` | swaps the two branches |
+| `(a) && (b)`, `(a) & (b)` | both hold in the `then` branch |
+| `(a) \|\| (b)` | both are false in the `else` branch |
+
+where `<op>` is one of `>`, `<`, `>=`, `<=`, `==`. Anything else is ignored: the branch is still
+valid, it just gets no extra information. The narrowing stays inside its branch and is gone after
+the `if`. Parenthesize each side of `&&` and `||`.
+
+### Generic bases
+
+A refinement can sit on a generic base. The generics are unified as usual; the refinement is
+decided against each argument at the call:
+
+```typr noplayground
+let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
+let sized <- fn(v: [3, char]): char { first(v) };   # length 3 proves length > 0: no check
+let unknown <- fn(v: [int]): int { first(v) };      # unproven: checked at run time
+```
+
+```typr compile_fail
+let first <- fn(v: [#N, T] & length(> 0)): T { v[1] };
+let empty <- fn(v: [0, char]): char { first(v) };   # length 0 can never be > 0
+```
+
+Operations that keep the property (`x + 1` on a `[5, int]`) keep the type. Functions the compiler
+knows nothing about return their declared type, without the refinement.
+
+### Data from outside: validators
+
+Every record or data frame alias gets a generated R function, `validate_<Type>`. The cast
+`value as! Type` calls it:
+
+```typr
+type Sale <- list {
+  product: "apple" | "pear",
+  quantity: int & (> 0),
+  discount: num | na
+};
+
+let read_sale <- fn(raw: Any): Sale { raw as! Sale };
+```
+
+The validator checks the whole declared type of each field or column: base class, literal unions,
+refinements, array elements and nested records. In a data frame, a refinement on a column applies
+to every value of that column. `NA` is rejected unless the type includes `na`. A failure names the
+field:
+
+```
+Validation failed for type Sale: field 'quantity': Type refinement violation at validate_Sale: value -2 is out of bounds (0, Inf)
+```
+
+The full rules are in [Describe data with TypR](../howto/describe-data.md).
+
+### Limits
+
+- **Only intervals.** A refinement is a bound on the value or on the length. There is no `!=` and no
+  free predicate: "an even number" or "a string matching a pattern" cannot be written.
+- **No `(== c)` property.** For a fixed set of values, use a literal type or a union:
+  `1 | 2 | 3`, `"apple" | "pear"`.
+- **Constant bounds.** A bound is a number, never a variable or another field: `(> n)` and
+  "`end` is after `start`" cannot be written.
+- **Strings have no refinement.** `char` cannot be bounded in length.
+
+To check a condition outside this language, write an ordinary function that tests it.
+
+### See also
+
+- [Types](types.md): the rest of the type system.
+- [Export a schema](schema.md): refinements as JSON intervals, for other tools.
+
+---
+
+## Export a schema (typr schema)
+
+## `typr schema`
+
+`typr schema` prints the type declarations of a program as JSON, so that other tools can read the
+description of your data: field types, [refinements](refinements.md), literal unions, nesting,
+`na`, and the `#!` annotations above each type. It reads no data.
+
+```bash
+typr schema                          # the project's TypR/main.ty
+typr schema --json path/to/types.ty  # --json is the default and only format
+```
+
+The JSON goes to standard output and warnings to standard error. A type error stops the export:
+exit code 1, nothing on standard output.
+
+The MCP tool `schema` (see [MCP server](../howto/mcp-server.md)) takes the source code and returns
+`{ok, schema, diagnostics, warnings}`.
+
+### Example
+
+```typr
+#! gen qty: poisson(lambda = 3)
+type Sale <- list {
+  product: "apple" | "pear",
+  qty: int & (> 0) & (< 100),
+  discount: num | na
+};
+```
+
+```json
+{
+  "version": 1,
+  "types": {
+    "Sale": {
+      "kind": "record",
+      "fields": {
+        "product": { "type": "char", "enum": ["apple", "pear"] },
+        "qty": {
+          "type": "int",
+          "refine": {
+            "value": { "lo": 0, "lo_open": true, "hi": 100, "hi_open": true }
+          }
+        },
+        "discount": { "type": "num", "na": true }
+      },
+      "meta": { "gen": ["qty: poisson(lambda = 3)"] }
+    }
+  }
+}
+```
+
+### Format (version 1)
+
+The top level is `{"version": 1, "types": {Name: declaration}}`. Types, fields, variants and
+literals keep their declaration order. A type declared in a module is named `module::Name`. An
+imported type that the program refers to without declaring it is added at the end of `types`.
+`version` increases whenever a change could break a consumer.
+
+| Key | Content |
+|---|---|
+| `kind` | On a declaration: `record`, `dataframe` or `alias`. An `alias` also has a `type`; for the two others, `kind` replaces it |
+| `type` | `int`, `num`, `char`, `bool`, `na`, `null`, `ref`, `array`, `record`, `dataframe`, `union`, `tag`, `generic`, `opaque` |
+| `fields` | Fields of a record, columns of a data frame |
+| `of` | Element of an `array`, payload of a `tag` |
+| `name` | Target of a `ref`, name of a `tag` or of a `generic` |
+| `enum` | The permitted literals |
+| `refine` | `{"value"?, "length"?}`, each `{lo, lo_open, hi, hi_open}`. A missing bound is `null`, with no `_open` key |
+| `na`, `null`, `exact` | Present only when true |
+| `variants` | Members of a union that is not a set of literals |
+| `generics` | Type parameters of a generic declaration |
+| `repr` | Source form of an `opaque` type (function, interface...), for the reader only |
+| `meta` | The `#!` lines above the declaration, grouped by their first word |
+
+A reference to a declared type is `{"type": "ref", "name": "Address"}`. An applied generic type,
+such as `Pair<int>`, is expanded in place.
+
+### `#!` annotations
+
+A line starting with `#!` above a type declaration is metadata. It never affects typing and produces
+no code. Only blank lines, comments, `@pub` and `@export` may sit between it and the declaration.
+`typr schema` copies **every** line into `meta`, valid or not, as raw text: a consumer must not
+assume the lines are correct.
+
+### `gen` annotations
+
+`#! gen` lines say how a data generator should draw synthetic rows. The generator is an external
+tool: TypR only checks the lines and exports them.
+
+```typr
+#! gen qty: poisson(lambda = 3)
+#! gen discount: na = 0.05
+#! gen price ~ product: lognormal(meanlog = [1.0, 1.5], sdlog = 0.3)
+#! gen total ~ 2.5 * qty + normal(0, 1)
+#! gen corr(price, qty) = -0.4
+type Sale <- list {
+  product: "apple" | "pear",
+  qty: int & (> 0) & (< 100),
+  price: num & (> 0),
+  total: num,
+  discount: num | na
+};
+```
+
+| Form | Syntax |
+|---|---|
+| Law of a column | `column: law(...)` |
+| Proportion of `na` | `column: na = p` |
+| One law per category | `column ~ category: law(...)`; a parameter may be a list with one value per category |
+| Formula | `column ~ expression`, with `+ - * /`, numbers, columns, laws and parentheses |
+| Correlation | `corr(a, b) = r` |
+
+A column takes at most one law and one proportion of `na`.
+
+| Law | Parameters, in positional order |
+|---|---|
+| `uniform`, `uniforme` | none |
+| `normal`, `normale` | `mean`, `sd` (> 0) |
+| `lognormal`, `lognormale` | `meanlog`, `sdlog` (> 0) |
+| `poisson` | `lambda` (>= 0) |
+| `binomial`, `binomiale`, `binom` | `size` (whole, >= 0), `prob` or `p` (0 to 1) |
+| `category`, `categorie`, `categorielle` | `poids`: a list of weights, as in `[5, 3, 1]` |
+| `table` | not checked: its form is not settled |
+
+As in R, unnamed arguments fill the parameters in order.
+
+#### Warnings
+
+`typr check`, `build`, `run` and `schema`, the language server and the MCP tools `check` and
+`schema` report these. They never change the exit code, and none is reported while the program has
+type errors. `typr explain T061` gives an example for each code.
+
+| Code | Warning |
+|---|---|
+| `T058` | Unreadable line, or a second law (or proportion of `na`) for a column |
+| `T059` | Unknown column, or a type without columns |
+| `T060` | Unknown law or parameter, or a value the parameter does not accept |
+| `T061` | Law incompatible with the type of the column |
+| `T062` | Relation between columns of the wrong kind |
+
+`T061` is raised when:
+
+- a numeric law is applied to text or to a union of literals;
+- `normal` is applied to a bounded column;
+- `lognormal`, `poisson` or `binomial` cannot produce **any** allowed value (truncating a
+  `poisson` to `int & (> 0) & (< 100)` is fine);
+- `na = p`, with `p > 0`, is applied to a type without `| na`.
+
+For relations (`T062`), formulas and `corr` need numeric columns, the category in
+`column ~ category` must be a literal union, `bool` or `char`, and a column cannot depend on itself.
+Cycles across several columns and impossible correlation matrices are not detected: the generator
+must check them.
 
 ---
 
@@ -4833,6 +5713,23 @@ Point:{ ...source };    # "runtime" spread (structural) — one per constructor,
 |------|------|-----------|----------|
 | `..source` | Static spread | Constructor call | Nominal; one per call |
 | `...source` | Runtime spread | Constructor call or literal | Structural; merged in order |
+
+---
+
+### Records that keep the caller's type
+
+A record type written out in both a parameter and the return type is a minimum, and the caller's
+extra fields come back out. The full rules are in
+[Types](types.md#records-that-keep-the-callers-type); in short:
+
+```typr
+let bump <- fn(x: list{a: int}): list{a: int} { x$a <- x$a + 1; x };
+let p <- bump(list(a = 1, b = true));
+let b: bool <- p$b;
+```
+
+Build the result from the parameter (`list(...x, a = 2)`), or declare `: exact list{a: int}` to
+return a plain new record.
 
 ---
 
@@ -5317,7 +6214,7 @@ module Math {
 
 A module compiles to an R environment. Members without `@pub` remain invisible from outside (except in `build --test` mode via `@testable`, where they are exposed as `M$.test_name`).
 
-You can see this boundary directly in the playground's block graph view: only `pi_approx` and `Radians` show up as the module's outputs, while `pi` stays visible only once you step inside.
+You can see this boundary directly in the playground's block graph view: only `pi_approx` and `Radians` show up as the module's outputs, while `pi` stays visible only once you step inside. See [Block graph](/docs/reference/block-graph) for the CLI, the block model, and the JSON contract behind that view.
 
 ```typr graph
 module Math {
@@ -5822,12 +6719,36 @@ A side-by-side comparison of R and TypR.
 | Lists | `list(a = 1, b = 2)`, no validation | `list{a=1, b=2}` generates a real constructor + validator (`as.T`, `validate_T`) |
 | Sum types | no native type — ad-hoc `class` conventions | tags `.A(T) \| .B` + exhaustive `match` |
 | Method dispatch | `UseMethod`/S3, or `$` on R6/environment objects | general UFCS: `x.f(y)` ≡ `f(x, y)` for *any* type |
+| Value constraints | `stopifnot(x > 0)` written by hand | refinements in the type: `int & (> 0)`, `[char] & length(> 0)`, proven at compile time or checked at run time |
+| Input validation | written by hand | `x as! T` calls the generated `validate_T(x)` |
 | Interfaces | no formal notion | `interface { ... }` + structural validator `I(x)` at compile time |
 | Pattern matching | `switch()`, barely typed | `match` with tag/type/record/tuple/wildcard patterns |
 | Modules | packages / `local()` / ad-hoc environments | `module M { ... }` → R environment, explicit `@pub` visibility |
 | Generics | none (dynamic S3 dispatch) | type parameters `T`, kind sigils (`%R @I ^S ?B #N`) |
 | Mutation | `x <- f(x)` explicit | `expr!;` sugar + `State` for real shared mutation |
 | Output | R directly executed | transpiles to idiomatic R (`R/*.R`) — 100% of generated R is readable and executable as-is |
+
+---
+
+### Refinements and data validation
+
+```typr
+type Sale <- list {
+  product: "apple" | "pear",
+  quantity: int & (> 0) & (< 100),
+  price: num & (>= 0.5),
+  discount: num | na,
+  tags: [char] & length(> 0)
+};
+
+let read_sale <- fn(raw: Any): Sale { raw as! Sale };   # validated at run time
+```
+
+`quantity` and `price` bound a value, `tags` bounds a length, and `discount` accepts `NA`
+only because of `| na`. Properties are `(> c)`, `(>= c)`, `(< c)`, `(<= c)` on `int` and `num`, and `length(n)`,
+`length(> n)`... on vectors and data frames. There is no `!=`, `==` or free predicate. See
+[Refinements](refinements.md), and [Export a schema](schema.md) for `typr schema` and the
+`#! gen` annotations.
 
 ---
 

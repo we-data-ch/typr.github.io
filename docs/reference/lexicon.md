@@ -87,6 +87,9 @@ let y <- 3..twice();
 # This is a comment
 ```
 
+A line starting with `#!` above a type declaration is a metadata annotation: it never affects
+typing, and [`typr schema`](schema.md) exports it. `#! gen` lines are checked, with warnings only.
+
 Only `#` is recognized. There is **no** `//` syntax — a `.ty` file containing `//` will fail silently (see [Known Pitfalls](../concepts/known-pitfalls)).
 
 ---
@@ -226,6 +229,20 @@ A sigil prefixes a single-uppercase-letter generic to fix its kind.
 Reserved for future kinds and **not parsed today**: `~`, `&`, `!`. Each is already a live operator, so writing one as a sigil does not do what it looks like.
 
 <!-- END GENERATED lexicon -->
+
+---
+
+## Refinement properties
+
+Written after a type with `&`. They are built from `length` and the comparison operators:
+
+| Property | Applies to | Example |
+|---|---|---|
+| `(> c)`, `(>= c)`, `(< c)`, `(<= c)` | `int`, `num` | `int & (> 0) & (< 10)` |
+| `length(n)` | vectors, data frames | `[num] & length(2)` |
+| `length(> n)`, `length(>= n)`, `length(< n)`, `length(<= n)` | vectors, data frames | `[char] & length(> 0)` |
+
+`!=`, `==` and free predicates are not refinements. See [Refinements](refinements.md).
 
 ---
 
