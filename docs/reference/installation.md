@@ -26,7 +26,8 @@ anything more recent — no glibc requirement.
 
 ### Windows
 
-Open PowerShell (it ships with Windows 10 and later) and run:
+Open **PowerShell** (it ships with Windows 10 and later) and run the command
+below. Do not use Command Prompt (`cmd.exe`): `irm` only exists in PowerShell.
 
 ```powershell
 irm https://we-data-ch.github.io/typr.github.io/install/install.ps1 | iex
