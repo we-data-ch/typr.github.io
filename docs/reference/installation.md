@@ -85,14 +85,17 @@ release of R.
 
 Things worth knowing:
 
-- R lands in `~/.local/share/rig/r/<version>` and the `R`/`Rscript` links in
-  `~/.local/bin`. `typr` finds them even when that folder is not on your `PATH`.
-- The first time, rig adds `. "$HOME/.local/bin/rigenv"` to your `~/.profile`
-  (`typr` itself edits no profile). The first R installed becomes the default;
-  installing a second version does not change it.
-- Linux and macOS only for now. On Windows, install R from
-  [CRAN](https://cran.r-project.org/) or with
-  [rig](https://rig.r-lib.org/) yourself.
+- On Linux and macOS, R lands in `~/.local/share/rig/r/<version>` and the
+  `R`/`Rscript` links in `~/.local/bin`. On Windows, R lands in
+  `%APPDATA%\rig\data\r\<version>` and the links in `%USERPROFILE%\.local\bin`.
+  `typr` finds them even when that folder is not on your `PATH`.
+- The first time, rig puts that links folder on your `PATH`: it adds
+  `. "$HOME/.local/bin/rigenv"` to `~/.profile` on Linux and macOS, and edits
+  your user `PATH` on Windows (open a new terminal afterwards). `typr` itself
+  edits no profile. The first R installed becomes the default; installing a
+  second version does not change it.
+- Windows needs `curl.exe` and `tar.exe`, which ship with Windows 10 (1803) and
+  later.
 - Prefer to do it by hand? Any R works: see
   [this guide](https://rstudio-education.github.io/hopr/starting.html).
 

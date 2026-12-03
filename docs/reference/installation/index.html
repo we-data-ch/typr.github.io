@@ -5,7 +5,7 @@
 <meta name="generator" content="Docusaurus v3.8.1">
 <title data-rh="true">Installation | TypR</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://we-data-ch.github.io/typr.github.io/img/typr.png"><meta data-rh="true" name="twitter:image" content="https://we-data-ch.github.io/typr.github.io/img/typr.png"><meta data-rh="true" property="og:url" content="https://we-data-ch.github.io/typr.github.io/docs/reference/installation"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Installation | TypR"><meta data-rh="true" name="description" content="Install the TypR compiler with one command on Linux, macOS or Windows, and verify it works."><meta data-rh="true" property="og:description" content="Install the TypR compiler with one command on Linux, macOS or Windows, and verify it works."><link data-rh="true" rel="icon" href="/typr.github.io/img/typr.ico"><link data-rh="true" rel="canonical" href="https://we-data-ch.github.io/typr.github.io/docs/reference/installation"><link data-rh="true" rel="alternate" href="https://we-data-ch.github.io/typr.github.io/docs/reference/installation" hreflang="en"><link data-rh="true" rel="alternate" href="https://we-data-ch.github.io/typr.github.io/docs/reference/installation" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Installation","item":"https://we-data-ch.github.io/typr.github.io/docs/reference/installation"}]}</script><link rel="alternate" type="application/rss+xml" href="/typr.github.io/blog/rss.xml" title="TypR RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/typr.github.io/blog/atom.xml" title="TypR Atom Feed"><link rel="stylesheet" href="/typr.github.io/assets/css/styles.b4a75a10.css">
-<script src="/typr.github.io/assets/js/runtime~main.7fb939f2.js" defer="defer"></script>
+<script src="/typr.github.io/assets/js/runtime~main.37d263e3.js" defer="defer"></script>
 <script src="/typr.github.io/assets/js/main.06088abc.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
@@ -57,14 +57,17 @@ release of R.</p>
 <table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>--version &lt;spec&gt;</code></td><td>a specific R: <code>release</code>, <code>oldrel</code>, <code>4.4</code> (latest patch), <code>4.4.3</code></td></tr><tr><td><code>--yes</code>, <code>-y</code></td><td>do not ask (for CI); also skips rig&#x27;s fallback fonts</td></tr><tr><td><code>--check</code></td><td>only report; exit 1 if R is missing or does not match <code>--version</code></td></tr></tbody></table>
 <p>Things worth knowing:</p>
 <ul>
-<li>R lands in <code>~/.local/share/rig/r/&lt;version&gt;</code> and the <code>R</code>/<code>Rscript</code> links in
-<code>~/.local/bin</code>. <code>typr</code> finds them even when that folder is not on your <code>PATH</code>.</li>
-<li>The first time, rig adds <code>. &quot;$HOME/.local/bin/rigenv&quot;</code> to your <code>~/.profile</code>
-(<code>typr</code> itself edits no profile). The first R installed becomes the default;
-installing a second version does not change it.</li>
-<li>Linux and macOS only for now. On Windows, install R from
-<a href="https://cran.r-project.org/" target="_blank" rel="noopener noreferrer">CRAN</a> or with
-<a href="https://rig.r-lib.org/" target="_blank" rel="noopener noreferrer">rig</a> yourself.</li>
+<li>On Linux and macOS, R lands in <code>~/.local/share/rig/r/&lt;version&gt;</code> and the
+<code>R</code>/<code>Rscript</code> links in <code>~/.local/bin</code>. On Windows, R lands in
+<code>%APPDATA%\rig\data\r\&lt;version&gt;</code> and the links in <code>%USERPROFILE%\.local\bin</code>.
+<code>typr</code> finds them even when that folder is not on your <code>PATH</code>.</li>
+<li>The first time, rig puts that links folder on your <code>PATH</code>: it adds
+<code>. &quot;$HOME/.local/bin/rigenv&quot;</code> to <code>~/.profile</code> on Linux and macOS, and edits
+your user <code>PATH</code> on Windows (open a new terminal afterwards). <code>typr</code> itself
+edits no profile. The first R installed becomes the default; installing a
+second version does not change it.</li>
+<li>Windows needs <code>curl.exe</code> and <code>tar.exe</code>, which ship with Windows 10 (1803) and
+later.</li>
 <li>Prefer to do it by hand? Any R works: see
 <a href="https://rstudio-education.github.io/hopr/starting.html" target="_blank" rel="noopener noreferrer">this guide</a>.</li>
 </ul>

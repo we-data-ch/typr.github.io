@@ -125,6 +125,11 @@ but it integrates seamlessly with the surrounding typed code.
    and call methods on an object in sequence, a raw R block is simpler than
    multiple `extern` escape hatches.
 
+5. **Trust the boundary** — TypR strips its own S3 classes before calling R and
+   restores the static type on typed results, while R-owned classes (including
+   the `Foreign<Any>` wrappers above) are preserved. Equality, `identical()`,
+   and `unique()` therefore behave consistently across the boundary.
+
 ## Full example
 
 ```typr noplayground

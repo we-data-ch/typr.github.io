@@ -212,6 +212,30 @@ It's better to only use custom R functions from TypR only when using TypR's unty
 TypR is not an “all or nothing” mode. It is just an alternative source language that produces R.
 You can migrate gradually, file by file, function by function.
 
+## TypR classes stop at the R boundary
+
+TypR keeps its S3 classes for its own method dispatch. At native R boundaries,
+TypR removes its own classes before calling R and restores the static TypR type
+on typed results. R-owned classes are preserved, and TypR callbacks are adapted
+so they receive typed values. This makes operations such as equality and
+`unique()` consistent when equivalent values were built through different paths.
+
+```typr noplayground
+type Point <- list { x: int, y: int };
+
+let a <- Point:{ x = 1, y = 2 };
+let b <- list(x = 1, y = 2);
+
+# At the R boundary, a and b are the same value:
+#   expect_equal(a, b)   # passes
+#   identical(a, b)      # TRUE inside a user wrapper
+#   unique(c(a, b))      # one element
+```
+
+The rule of thumb: TypR classes exist for dispatch **inside** TypR. They must
+not distort representation-side operations in R. R's own classes — `factor`,
+`data.frame`, and friends — are left untouched.
+
 ## The only possible point of friction
 
 There is only one situation where TypR can collide with R:

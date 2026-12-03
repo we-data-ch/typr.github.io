@@ -2625,6 +2625,11 @@ but it integrates seamlessly with the surrounding typed code.
    and call methods on an object in sequence, a raw R block is simpler than
    multiple `extern` escape hatches.
 
+5. **Trust the boundary** — TypR strips its own S3 classes before calling R and
+   restores the static type on typed results, while R-owned classes (including
+   the `Foreign<Any>` wrappers above) are preserved. Equality, `identical()`,
+   and `unique()` therefore behave consistently across the boundary.
+
 ### Full example
 
 ```typr noplayground
@@ -3884,14 +3889,17 @@ release of R.
 
 Things worth knowing:
 
-- R lands in `~/.local/share/rig/r/<version>` and the `R`/`Rscript` links in
-  `~/.local/bin`. `typr` finds them even when that folder is not on your `PATH`.
-- The first time, rig adds `. "$HOME/.local/bin/rigenv"` to your `~/.profile`
-  (`typr` itself edits no profile). The first R installed becomes the default;
-  installing a second version does not change it.
-- Linux and macOS only for now. On Windows, install R from
-  [CRAN](https://cran.r-project.org/) or with
-  [rig](https://rig.r-lib.org/) yourself.
+- On Linux and macOS, R lands in `~/.local/share/rig/r/<version>` and the
+  `R`/`Rscript` links in `~/.local/bin`. On Windows, R lands in
+  `%APPDATA%\rig\data\r\<version>` and the links in `%USERPROFILE%\.local\bin`.
+  `typr` finds them even when that folder is not on your `PATH`.
+- The first time, rig puts that links folder on your `PATH`: it adds
+  `. "$HOME/.local/bin/rigenv"` to `~/.profile` on Linux and macOS, and edits
+  your user `PATH` on Windows (open a new terminal afterwards). `typr` itself
+  edits no profile. The first R installed becomes the default; installing a
+  second version does not change it.
+- Windows needs `curl.exe` and `tar.exe`, which ship with Windows 10 (1803) and
+  later.
 - Prefer to do it by hand? Any R works: see
   [this guide](https://rstudio-education.github.io/hopr/starting.html).
 
@@ -6987,6 +6995,30 @@ It's better to only use custom R functions from TypR only when using TypR's unty
 TypR is not an “all or nothing” mode. It is just an alternative source language that produces R.
 You can migrate gradually, file by file, function by function.
 
+### TypR classes stop at the R boundary
+
+TypR keeps its S3 classes for its own method dispatch. At native R boundaries,
+TypR removes its own classes before calling R and restores the static TypR type
+on typed results. R-owned classes are preserved, and TypR callbacks are adapted
+so they receive typed values. This makes operations such as equality and
+`unique()` consistent when equivalent values were built through different paths.
+
+```typr noplayground
+type Point <- list { x: int, y: int };
+
+let a <- Point:{ x = 1, y = 2 };
+let b <- list(x = 1, y = 2);
+
+# At the R boundary, a and b are the same value:
+#   expect_equal(a, b)   # passes
+#   identical(a, b)      # TRUE inside a user wrapper
+#   unique(c(a, b))      # one element
+```
+
+The rule of thumb: TypR classes exist for dispatch **inside** TypR. They must
+not distort representation-side operations in R. R's own classes — `factor`,
+`data.frame`, and friends — are left untouched.
+
 ### The only possible point of friction
 
 There is only one situation where TypR can collide with R:
@@ -8344,6 +8376,27 @@ Use `==` for equality testing. A single `=` is only valid in named fields, top-l
 ### Type aliases need 2+ characters
 
 A single-letter PascalCase alias (e.g., `type A <- int;`) is not parseable. Use at least 2 characters (e.g., `type Ab <- int;`).
+
+### TypR classes must not leak into R representation
+
+TypR attaches S3 classes to its values so it can dispatch its own methods. Those
+classes are an implementation detail of TypR's type system — they must never
+distort how a value represents or compares itself on the R side. At a native R
+boundary TypR strips its own classes before the call and restores the static
+TypR type on typed results, so `expect_equal()`, a user wrapper around
+`identical()`, and `unique()` all see equivalent values as equal even when they
+were built through different paths. R-owned classes (`factor`, `data.frame`, …)
+are preserved.
+
+### Lowercase names are not types
+
+A lowercase identifier is never read as a type outside a module prefix. Keywords
+must match a whole word: `Anyway` is not `Any`. Write type names in PascalCase.
+
+### Consecutive types need an operator
+
+Two types in a row with no operator between them is a syntax error. Insert the
+missing operator (or a separator) rather than relying on adjacency.
 
 ### Alias a type as soon as it's used in a function's first parameter
 
