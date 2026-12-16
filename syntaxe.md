@@ -366,6 +366,7 @@ match s {
 
 | Motif | Exemple |
 |---|---|
+| Littéral entier, nombre, chaîne ou booléen | `0 => a`, `-1.5 => a`, `"a" => a`, `true => a` |
 | Tag avec binding | `.Some(a) => a` |
 | Tag sans binding | `.None => 0` |
 | Motif de type | `x as int => x + 1` |
@@ -373,6 +374,30 @@ match s {
 | Motif tuple | `:{a, b} => a` |
 | Joker | `_ => défaut` |
 | Variable simple | `v => v` |
+
+#### Motifs littéraux
+
+```typr
+type Direction <- "north" | "south";
+
+let sgn <- fn(d: Direction): int {
+    match d {
+        "north" => 1,
+        "south" => -1
+    }
+};
+```
+
+- La branche s'exécute quand le sujet **égale** la valeur. Un nom reste une liaison : il n'est jamais
+  comparé à une variable du même nom. `true`/`false` sont toujours des littéraux.
+- **Exhaustivité** : `bool` (`true` et `false`) et les unions de littéraux peuvent être couverts sans
+  joker ; `int`, `num`, `char` et `Any` exigent `_ => ...` ou un nom (`T033`).
+- Pas de conversion implicite (`1` ne matche pas un `num`), pas de vecteur (`T072`), pas de branche
+  répétée (`T071`).
+- L'égalité sur `num` est exacte : `0.3` ne matche pas `0.1 + 0.2`.
+- `NA` échoue à tous les tests et tombe dans le joker ; sans joker, le R émis s'arrête avec
+  `match: no branch for this value`.
+- Sur la cible `rust`, les littéraux `num` sont refusés.
 
 #### Constructeur d'union qualifié
 

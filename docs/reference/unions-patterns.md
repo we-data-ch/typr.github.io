@@ -38,6 +38,7 @@ match s {
 
 | Pattern | Example | Description |
 |---------|---------|-------------|
+| Literal | `0 => a`, `"a" => a`, `true => a` | matches a value |
 | Tag with binding | `.Some(a) => a` | destructures and binds the payload |
 | Tag without binding | `.None => 0` | matches a zero-payload tag |
 | Type pattern | `x as int => x + 1` | type cast/refinement |
@@ -45,6 +46,50 @@ match s {
 | Tuple pattern | `:{a, b} => a` | destructures a tuple |
 | Wildcard | `_ => default` | matches anything |
 | Variable | `v => v` | binds and returns |
+
+---
+
+## Literal patterns
+
+A branch can name an integer, a number, a string or a boolean. It runs when the value is equal to it.
+
+```typr
+let describe <- fn(n: int): char {
+    match n {
+        0 => "none",
+        1 => "one",
+        _ => "many"
+    }
+};
+```
+
+`int`, `num` and `char` have too many values to list, so such a match needs a catch-all (`_` or a
+name). When the type lists its values, TypR checks that every one is handled:
+
+```typr
+type Direction <- "north" | "south";
+
+let sgn <- fn(d: Direction): int {
+    match d {
+        "north" => 1,
+        "south" => -1
+    }
+};
+```
+
+The same applies to `bool`: `true` and `false` together cover it.
+
+```typr compile_fail
+let f <- fn(x: bool): int { match x { true => 1 } };
+```
+
+- A name is always a binding: it is never compared with a variable of the same name.
+- There is no implicit conversion: `1` does not match a `num` value.
+- The scrutinee must be a scalar, and a literal cannot be repeated.
+- Equality on `num` is exact: `0.3` does not match `0.1 + 0.2`.
+- `NA` fails every literal test and reaches the catch-all. Without one, R stops with
+  `match: no branch for this value`.
+- Number literals are not supported on the `rust` target.
 
 ---
 
