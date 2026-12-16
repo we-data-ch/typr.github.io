@@ -16,6 +16,7 @@
     "check:examples": "node scripts/check-typr-blocks.mjs",
     "syntax:reference": "node scripts/gen-syntax-reference.mjs",
     "check:syntax": "node scripts/gen-syntax-reference.mjs --check",
+    "rfcs:status": "node scripts/rfc-status.mjs",
     "prestart": "npm run syntax:reference",
     "prebuild": "npm run syntax:reference"
   },

@@ -85,3 +85,27 @@ mod utils;
 ```
 
 TypR will look for `person.ty` and `utils.ty`, parse, type-check, and transpile each into a corresponding `.R` file in the `R/` folder. This keeps the codebase clean and modular.
+
+---
+
+## Module contracts
+
+In a project with a ledger, a contract file (`spec/*.spec.ty`) can describe a
+module of `TypR/` with a `module` block. The block's types live in the contract
+module `spec::<name>`, imported like any other module member; each `@name: T;`
+in it promises a public member of exactly that type.
+
+```typr noplayground
+# spec/coords.spec.ty
+module coords {
+    type Coords <- [2, int];
+    @origin: () -> Coords;
+};
+
+# TypR/coords.ty
+use spec::coords::Coords;
+@pub let origin <- fn(): Coords { [0, 0] };
+```
+
+`spec` is a reserved module name. See [Keep a project ledger](/docs/howto/project-ledger#put-a-module-under-contract)
+for the checks and their error codes.

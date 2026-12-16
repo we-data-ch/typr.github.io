@@ -323,6 +323,21 @@ Point:{ ...source }    # spread "runtime" structurel — un seul dans un constru
 :{ ...a, ...b, z = 1 } # record littéral : plusieurs spreads runtime autorisés, fusionnés dans l'ordre puis overridés
 ```
 
+#### Modifier un champ
+
+```typr
+s$verbose <- false;          # en place ; chaîne `$` acceptée (cfg$db$port <- 1;) ; le champ doit exister
+s$:{ level = 3 };            # copie ; met à jour les champs existants
+s$::{ trace = true };        # copie ; ajoute les champs absents
+:{ ...s, level = 3 };        # spread ; vérifie ni les noms ni les types
+s |> silence()!;             # via une fonction qui renvoie le record (≡ s <- silence(s);)
+```
+
+Le côté gauche d'une réaffectation est `variable ($ champ)*` (`assign_target`) : `s.verbose <- v;`
+est une erreur de syntaxe. La valeur doit être un sous-type du type du champ ; sur un record anonyme
+le littéral est d'abord élargi (`field_write_retype`), sur un alias nommé le type déclaré est gardé.
+Une liaison introduite avec un type explicite garde ce type pendant toute sa portée.
+
 #### Named type embedding
 
 ```typr
@@ -488,6 +503,40 @@ package l'ignorent), son générique S3 ne reçoit pas de `#' @export`. `@pub`/`
 caché est une erreur (S020) ; `@testable` reste permis. `__nom` est l'orthographe ASCII de `.nom`
 (même liaison), obligatoire juste après l'opérateur `.` : `x..helper()` se lirait comme le
 spread `..` et est refusé (S019) — écrire `x.__helper()` ou `x |> .helper()`.
+
+### Contrats de module (`spec/*.spec.ty`, `rfcs/0000-module-contracts.md`)
+
+Dans un fichier de contrat d'un projet (`spec/**/*.spec.ty`, RFC 0037), un bloc `module m { … }`
+décrit le module `m` de `TypR/` : ses types et les membres qu'il doit définir.
+
+```typr
+# spec/coords.spec.ty
+module coords {
+    type Coords <- [2, int];               # type du contrat : vit dans spec::coords
+    @origin: () -> Coords;                 # promesse : coords définit un `@pub origin` de ce type
+    @shift: (Coords, Coords) -> Coords;
+};
+
+# TypR/coords.ty — les types du contrat s'importent, ils ne se redéclarent pas
+use spec::coords::Coords;
+@pub let origin <- fn(): Coords { [0, 0] };
+@pub let shift <- fn(a: Coords, b: Coords): Coords { a + b };
+```
+
+| Forme | Où | Sens |
+|---|---|---|
+| `module m { type …; @f: T; };` | contrat | types de `spec::m` ; `m` définit un membre **public** `f` de type exactement `T` |
+| `use spec::m::T;` | contrat ou `TypR/` | importe un type du contrat ; même chemin partout |
+| `mod x;`, `use x::…` (hors `spec`) | contrat | refusé (T067) : un contrat n'importe pas les modules de `TypR/` |
+| `let …` dans un bloc | contrat | refusé (T063) : un contrat déclare, il ne définit pas |
+
+Vérifié par `typr check` : module absent alors que le bloc promet des membres, ou membre absent
+(T065) ; autre type (T066) ; membre non `@pub` (T068) ; type du bloc redéclaré dans `m` (T064). Les
+noms de paramètres ne comptent pas (une signature n'en donne pas). Un bloc sans promesse ne décrit
+que des types et n'exige pas de module. `spec` est un nom réservé ; un nom de module peut être en
+minuscules (`module coords { … }`), comme les modules-fichiers. Les blocs ne sont jamais compilés :
+leurs types sont émis dans `R/spec.R` (`spec$coords$Coords`), inclus par les fichiers qui les
+importent.
 
 ---
 

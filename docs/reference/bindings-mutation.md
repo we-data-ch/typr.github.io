@@ -53,6 +53,17 @@ print(x);
 
 The `expr!;` form requires the head of the `.`/`|>` chain to be an assignable variable — `3!;` is rejected at parse time.
 
+A binding with an explicit type keeps that declared type when reassigned:
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+s <- s$:{ level = 2 };   # s stays Settings
+```
+
+Without the annotation, reassignment follows the variable's flow type and anonymous record
+literal fields are widened recursively.
+
 ---
 
 ## Visibility annotations

@@ -70,3 +70,12 @@ consequences when editing content: the reading order comes from `sidebars.ts` (v
 the line that describes it in `llms.txt` — a new page without one gets its first paragraph, cut
 at the first line break. The shared preamble of both files lives in `src/llms/preamble.md`.
 
+
+## RFCs from the compiler
+
+The compiler's RFCs (`we-data-ch/typr`, `rfcs/`) are not copied here. `rfcs/applied.json` records
+which ones the site already reflects; `npm run rfcs:status` compares it with the compiler's
+`rfcs/` (found at `../typr/rfcs`, or `--rfcs` / `$TYPR_RFCS`). Only released RFCs are applied: a
+status other than `draft`/`superseded` and an `Implemented in:` version no newer than
+`typr --version`. The `sync-rfcs` skill (`.claude/skills/sync-rfcs/SKILL.md`) does the update;
+`rfcs/README.md` describes the registry.

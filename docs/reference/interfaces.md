@@ -144,6 +144,10 @@ The rules, in short:
 ## Intersection of interfaces
 
 ```typr
+# --- setup ---
+type Movable <- interface { mv: (Self, int, int) -> Self };
+type Drawable <- interface { draw: (Self) -> char };
+# -------------
 type Combined <- Movable & Drawable;   # intersection of interfaces
 ```
 

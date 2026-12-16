@@ -185,6 +185,10 @@ See [Interfaces & Structural Validation](interfaces.md) for details.
 ## Union types
 
 ```typr
+# --- setup ---
+type Movable <- interface { mv: (Self, int, int) -> Self };
+type Drawable <- interface { draw: (Self) -> char };
+# -------------
 type Shape <- .Circle(num) | .Square(num);
 type Combined <- Movable & Drawable;          # intersection of interfaces
 ```
