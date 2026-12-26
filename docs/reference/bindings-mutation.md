@@ -145,6 +145,71 @@ print(tick());   # 1
 print(tick());   # 2
 ```
 
+### Calling methods of `T` on a `State<T>`
+
+:::info Not released yet
+This directive is not part of TypR 0.7.1. It arrives with a later release.
+:::
+
+A function `(self: T, ...): T` returns a new value, so applying it to a cell takes an `update`.
+The `embed State<T>` directive makes such functions callable on the cell itself:
+
+```typr noplayground
+type Person <- list { name: char, age: int };
+
+let birthday <- fn(self: Person): Person {
+  self$age <- self$age + 1;
+  self
+};
+
+let older <- fn(self: Person, years: int): Person {
+  self$age <- self$age + years;
+  self
+};
+
+embed State<Person>::*;
+
+let john <- state(Person:{ name = "John", age = 25 });
+
+john.birthday();            # update(john, fn(p: Person): Person { birthday(p) })
+john.older(years = 5);      # extra arguments are forwarded
+
+print(get(john)$age);       # 31
+```
+
+A lifted call writes to the cell and returns `Empty`, like `update`. It compiles to a plain
+`update` call: nothing changes in the runtime representation of a `State`.
+
+| Directive | Lifts |
+|-----------|-------|
+| `embed State<T>::*;` | every eligible function visible at the directive |
+| `embed State<T>::{birthday};` | only the listed functions |
+
+A function is eligible when its first parameter is `self: T`, its return type is annotated as `T`,
+and it has no variadic parameter. With `*`, other functions are ignored: read through `get`, as in
+`john.get().greeting()`. Listing an ineligible function by name is an error.
+
+Without the directive, calling such a function on a cell does not compile:
+
+```typr compile_fail
+type Person <- list { name: char, age: int };
+let birthday <- fn(self: Person): Person { self };
+
+let john <- state(Person:{ name = "John", age = 25 });
+john.birthday();
+```
+
+Things to know:
+
+- `T` is a concrete type: `State<Person>`, not a generic `State<T>`.
+- The directive only applies to the module it is written in.
+- A function declared after the directive is not lifted.
+- A lifted function can only be called (`john.birthday()` or `birthday(john)`). It cannot be passed
+  as a value to another function.
+- Names are never shadowed. A name already used by `State` (`state`, `get`, `set`, `update`,
+  `version`, `map`, `derive`), lifted twice, or already defined for `State<T>` is an error
+  (`T074`). A directive that cannot be applied is `T073`.
+
 ### Current limitations
 
 These two are compiler bugs in TypR 0.7.1:

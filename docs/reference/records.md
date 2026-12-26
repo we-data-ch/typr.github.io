@@ -221,6 +221,10 @@ A type named `Character` collides with the cast function `as.Character` of the b
 type. Pick another name for your own types (`Player`, `Hero`, …).
 :::
 
+`embed` also introduces a separate directive, `embed State<T>::*;`, which forwards functions to a
+mutable cell and updates it in place: see
+[Calling methods of `T` on a `State<T>`](bindings-mutation.md#calling-methods-of-t-on-a-statet).
+
 ### What can be embedded
 
 The embedded type must be structurally a **record** (`list { ... }`, or an alias that resolves to
