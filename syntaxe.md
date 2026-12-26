@@ -347,6 +347,19 @@ type Widget <- list { embed coords: Position, label: char };
 `embed` est un mot-clé « doux » — reconnu seulement devant `nom: Type` avec espace derrière, donc
 un champ réellement nommé `embed` reste parsable.
 
+#### Lifting de méthodes sur `State<T>` (pas encore publié, après 0.7.1)
+
+```typr
+embed State<Personne>::*;                    # toutes les fonctions éligibles
+embed State<Personne>::{vieillir, renommer}; # sélection
+```
+
+Directive d'instruction, locale à son module. Une fonction `(self: T, ...): T` (retour annoté,
+sans paramètre variadique) devient appelable sur un `State<T>` : `s.vieillir(2)` équivaut à
+`update(s, fn(x: T): T { vieillir(x, 2) })` et retourne `Empty`. `*` ne prend que les fonctions
+visibles à l'endroit de la directive. Erreurs : `T073` (directive inapplicable), `T074`
+(collision de noms).
+
 ---
 
 ## 7 · Unions, tags & `match`
@@ -867,7 +880,8 @@ suit immédiatement, dans cet ordre d'essai :
   du motif, donc `in` immédiatement suivi d'une parenthèse sans espace ne matchera pas.
 - `embed` (embedding de type nommé sur un champ de record) est un mot-clé « doux » reconnu
   seulement via `tag("embed") + multispace1` — un champ réellement nommé `embed` (suivi
-  directement de `:`, sans espace) reste donc parsable comme nom de champ ordinaire.
+  directement de `:`, sans espace) reste donc parsable comme nom de champ ordinaire. En tête
+  d'instruction, `embed State<T>::` est une autre forme : la directive de lifting (§6).
 - Le spread statique `..source` (nominal) exige explicitement `not(char('.'))` après les deux
   points pour ne jamais être confondu avec `...source` (spread runtime) ou `...` (paramètre
   variadique) — les trois partagent un préfixe visuel.

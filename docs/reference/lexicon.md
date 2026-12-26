@@ -138,7 +138,7 @@ in this list is not a keyword: it is an ordinary identifier. See
 | `import` | Imports a module as a whole: `import Math;`, `import Math as M;`. |
 | `use` | Four grammars in one keyword: `use M::f;`, `use M::{f, g as h};`, `use M::*;` and the legacy R adapter `use("dplyr", c("filter"));`. |
 | `extern` | Opens a raw R body whose signature TypR checks: `extern (x: int) -> int r#"..."#`. |
-| `embed` | Named type embedding on a record field: `list { embed coords: Position }`. A soft keyword — a field genuinely named `embed` still parses. |
+| `embed` | Named type embedding on a record field: `list { embed coords: Position }`. A soft keyword — a field genuinely named `embed` still parses. Also opens the `embed State<T>::*;` method-lifting directive. |
 
 ### Block heads
 
