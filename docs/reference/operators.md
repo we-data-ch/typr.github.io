@@ -44,8 +44,8 @@ Only infix operators have a precedence. `<-`, `->`, `=`, `...` and `;` never tak
 
 | Operator | Meaning |
 |---|---|
-| `::` | Module member access. A historical alias of `$`, which it parses to. |
-| `$` | Record field and module member access. |
+| `::` | Module member access. A historical alias of `$`; after `$` it also begins `$::{` record-field extension. |
+| `$` | Record field/module access, in-place field assignment, and the receiver prefix for `$:{` updates and `$::{` extensions. |
 | `.` | UFCS call `x.f(y)` ≡ `f(x, y)`, and positional tuple access `t.1` (1-based). |
 | `\|>` | Pipe: `x \|> f()` ≡ `f(x)`. |
 | `\(x) ...` | R 4.1's lambda shorthand. |

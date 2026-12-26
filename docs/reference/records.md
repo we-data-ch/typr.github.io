@@ -44,6 +44,114 @@ Point:{ ...source };    # "runtime" spread (structural) — one per constructor,
 
 ---
 
+## Updating a field
+
+There are three ways to change a field. The first writes into the record, and the other two build a new one.
+
+### In place: `record$field <- value`
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s$verbose <- false;
+s$level <- s$level + 1;
+```
+
+The left of `<-` is a variable followed by a chain of `$field`, so nested records work too:
+
+```typr
+let cfg <- :{ db = :{ host = "localhost", port = 5432 } };
+cfg$db$port <- 6543;
+```
+
+This transpiles to the same line in R (`s$verbose <- FALSE`). The compiler checks two things:
+
+- the field must already exist. `$` never adds a field;
+- the new value must be a subtype of the field's type. On a named type (`Settings`), that type is the declared one. On an anonymous record, the literal is widened first: after `let s <- :{ verbose = true };`, `s$verbose <- false;` is accepted, and `s$verbose` is now `bool`.
+
+```typr compile_fail
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s$level <- "high";   # type int doesn't match type "high"
+s$debug <- true;     # Settings doesn't have a field 'debug'
+```
+
+### As a checked expression: update or extend
+
+`r$:{ ... }` returns a copy where only existing fields may be changed. `r$::{ ... }` returns a
+copy where only new fields may be added:
+
+```typr noplayground
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+let quiet  <- s$:{ verbose = false };            # Settings
+let traced <- s$::{ trace = true };              # Settings with trace: bool
+let both   <- s$:{ level = 3 }$::{ trace = true };
+```
+
+Every update value must fit the field's type. Update and extension reject the other's case:
+
+```typr compile_fail
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+let bad_update <- s$:{ trace = true };  # trace does not exist
+let bad_extend <- s$::{ level = 2 };    # level already exists
+```
+
+The forms emit a shallow `spread()` merge, so nested records are replaced as a whole instead of
+merged recursively. They can chain with method calls, and `!;` can put the copy back:
+
+```typr noplayground
+s$:{ level = 2 }!;   # ≡ s <- s$:{ level = 2 };
+```
+
+### As a spread literal
+
+`:{ ...source, field = value }` copies `source`, then overrides and adds fields in one unchecked
+split:
+
+```typr noplayground
+let quiet  <- :{ ...s, verbose = false };
+let traced <- :{ ...s, trace = true };
+s <- :{ ...s, level = 3 };
+```
+
+Use `$:{}` or `$::{}` instead when field names and field types must be checked.
+
+### Through a function: `!;`
+
+A function that returns the modified record, combined with the [implicit mutation](bindings-mutation.md#reassignment--mutation) `expr!;`, reads as a setter:
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let silence <- fn(x: Settings): Settings { :{ ...x, verbose = false } };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s |> silence()!;   # ≡ s <- silence(s);
+```
+
+### Reassignment and dot
+
+Reassigning an unannotated anonymous record widens its literal fields recursively. A binding
+introduced with an explicit type keeps that declared type for every reassignment:
+
+```typr noplayground
+let x <- :{ val = true };
+x <- :{ ...x, val = false };     # anonymous record, val: bool
+
+let s: Settings <- :{ verbose = true, level = 1 };
+s <- s$::{ trace = true };        # accepted as a subtype; s stays Settings
+```
+
+`.` reads fields and calls methods, but never writes one:
+`s.verbose <- false;` is a syntax error. Use `s$verbose <- false;`.
+
+---
+
 ## Records that keep the caller's type
 
 A record type written out in both a parameter and the return type is a minimum, and the caller's

@@ -3494,6 +3494,204 @@ codes instead of inventing plausible-looking ones.
 
 ---
 
+## Keep a project ledger
+
+A project accumulates promises: "distances are never negative", "this function
+takes two points". They usually live in prose, and prose drifts from the code.
+The **ledger** keeps each promise in a form the compiler can check, and records
+who agreed to it.
+
+It is four directories and one lock file:
+
+| Path | Holds |
+|---|---|
+| `spec/` | contract files (`*.spec.ty`) and witnesses |
+| `rfcs/` | requests to change the contract |
+| `decisions/` | choices the maintainer has accepted (`typr decision`) |
+| `cases/` | reproducible bugs (`typr case`) |
+| `spec.lock` | a digest of `spec/`, written by a human |
+
+### 1. Create the missing pieces
+
+```bash
+typr ledger init
+```
+
+It adds `spec/witnesses/`, the RFC template and the READMEs, and leaves
+anything that already exists alone.
+
+### 2. Write a contract file
+
+A contract file is a `.ty` file under `spec/` whose name ends in `.spec.ty`.
+It holds types, `@` signatures with no body, and `Test {}` blocks. It may not
+define a function.
+
+```typr noplayground
+# spec/distance.spec.ty
+type Meters <- num & (>= 0);
+type Point <- list { x: num, y: num };
+
+# Euclidean distance. Symmetric; zero only between a point and itself.
+@distance: (Point, Point) -> Meters;
+```
+
+`typr check` and `typr build` load every contract file before `TypR/`. A type
+declared there is in scope in `TypR/` and must not be redeclared. Each `@name`
+must be defined in `TypR/` with exactly the declared signature. Parameter names
+do not count: a signature names none.
+
+A contract file does not import modules: `mod x;` would read `TypR/x.ty`, so it
+is refused. It sees the types of every other contract file without importing
+them.
+
+#### Put a module under contract
+
+A project split into modules describes each one with a `module` block. Its
+types live in the contract module `spec::<name>`; each `@name` in it promises a
+**public** member of that module.
+
+```typr noplayground
+# spec/coords.spec.ty
+module coords {
+    type Coords <- [2, int];
+    @origin: () -> Coords;
+    @shift: (Coords, Coords) -> Coords;
+};
+
+Test {
+    test_that("shift adds", {
+        coords::shift(coords::origin(), [1, 1]).expect_equal([1, 1]);
+    });
+}
+```
+
+The code imports the contract's types instead of declaring them, and defines
+the promised members with `@pub`:
+
+```typr noplayground
+# TypR/coords.ty
+use spec::coords::Coords;
+
+@pub
+let origin <- fn(): Coords { [0, 0] };
+
+@pub
+let shift <- fn(a: Coords, b: Coords): Coords { a + b };
+```
+
+Declare the module in `TypR/main.ty` (`mod coords;`): only a module at the top
+of the program can be checked. Another contract file, or another module of
+`TypR/`, reaches the type the same way: `use spec::coords::Coords;`. A block
+with types only makes no promise and needs no module in `TypR/`. `spec` is a
+reserved name.
+
+#### Check a contract on its own
+
+```bash
+typr check spec/coords.spec.ty
+```
+
+The contract is checked first on its own: its promises stand for the functions
+`TypR/` does not define yet, so its tests type-check before any code exists.
+This part decides the exit code. Then, if `TypR/main.ty` exists, the command
+reports how far `TypR/` conforms ("TypR/ does not conform to it yet") without
+failing: `typr check` on the whole project is the gate. In an editor, the
+language server shows the same findings on the `@name` line, a missing
+definition as a warning.
+
+#### Error codes
+
+| Code | Meaning |
+|---|---|
+| T063 | a contract file defines something (a function body, or a `let` in a module block) |
+| T064 | a contract type is declared again in `TypR/` |
+| T065 | a promised definition, or a promised module, is missing |
+| T066 | a promised definition has another type |
+| T067 | a contract file imports a module of `TypR/` |
+| T068 | a promised module member is not `@pub` |
+
+### 3. Back a decision with a witness
+
+A witness is a small program in `spec/witnesses/<id>/` whose header says what
+the compiler must do with it:
+
+```typr noplayground
+#@witness 0003
+#@expect rejects T001
+let d: Meters <- -1.5;
+```
+
+| Header line | Meaning |
+|---|---|
+| `#@witness <id>` | required; matches the folder name |
+| `#@expect compiles` | the program type-checks |
+| `#@expect rejects <CODE>…` | it does not compile, and each code appears |
+| `#@pending <RFC-NNNN \| id>` | expected to fail until that RFC is implemented |
+
+Replay them all:
+
+```bash
+typr ledger verdicts              # PASS, PENDING, READY, FAIL, MALFORMED
+typr ledger verdicts --id 0003    # one decision or RFC
+```
+
+It exits 1 on `FAIL` or `MALFORMED`. `READY` means a `#@pending` witness now
+holds: a human may remove the marker.
+
+### 4. See where the project stands
+
+```bash
+typr ledger status
+typr ledger status --json
+```
+
+It lists the RFCs in flight, the share of prose among the contract files, the
+witnesses, the open cases, and the **escape rate**: among the cases that carry
+both `found_in` and `shipped_in` in their `case.toml`, the share found in a
+release at or after the one that shipped the behaviour. Until a case has both
+fields, it prints "not measured yet".
+
+### 5. Lock the contract
+
+Once the decision or RFC that authorises a change is accepted, a human runs:
+
+```bash
+typr ledger lock --by 0003
+```
+
+This rewrites `spec.lock`. Nobody edits it by hand, and an agent never writes
+it. In CI, run:
+
+```bash
+typr ledger check            # decisions, lock, witnesses; exits 1 on any error
+typr ledger check --verify   # also git verify-commit on the commit that touched spec.lock
+```
+
+Changing `spec/` without a matching lock fails the check, so a contract cannot
+be weakened by accident.
+
+### Weighing an RFC against the contract
+
+When an RFC would relax a promise, list what changes before deciding:
+
+```bash
+typr ledger verdicts --against main   # #@expect lines changed since `main`
+typr ledger verdicts --compiler ./typr-0.7.0 --json
+```
+
+The second form replays the witnesses with another `typr` binary and reports
+the verdicts that differ. Only "compiles" versus "rejects" is compared, because
+older releases print no error codes.
+
+### With an AI assistant
+
+The [MCP server](/docs/howto/mcp-server) exposes the workflow as a resource, a
+`ledger` prompt and the `witness` and `ledger_lint` tools, so an assistant
+follows the same rules: it replays witnesses before touching a contract, and it
+never edits a witness or `spec.lock`.
+
+---
+
 ## Type Shiny apps
 
 ## How to type Shiny apps
@@ -4832,7 +5030,8 @@ build.
 
 ## Bindings & Mutation
 
-This page covers how variables are declared, destructured, and reassigned in TypR.
+This page covers how variables are declared, destructured, and reassigned in TypR, and how to share
+mutable state with `State<T>`.
 
 <!-- truncate -->
 
@@ -4880,6 +5079,120 @@ print(x);
 ```
 
 The `expr!;` form requires the head of the `.`/`|>` chain to be an assignable variable — `3!;` is rejected at parse time.
+
+A binding with an explicit type keeps that declared type when reassigned:
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+s <- s$:{ level = 2 };   # s stays Settings
+```
+
+Without the annotation, reassignment follows the variable's flow type and anonymous record
+literal fields are widened recursively.
+
+#### Reassignment is local to the function
+
+As in R, assigning to an outer variable inside a function creates a local one. The outer binding
+does not change:
+
+```typr
+let x <- 1;
+let f <- fn(): int { x <- 2; x };
+
+print(f());   # 2
+print(x);     # 1
+```
+
+TypR has no `<<-` operator. To change a value from inside a function, use a `State`.
+
+---
+
+### Shared mutable state
+
+A `State<T>` is a mutable cell holding a value of type `T`. Reassignment gives a variable a new
+value; writing to a cell changes what every holder of that cell sees.
+
+```typr
+let hits: State<int> <- state(0);
+
+set(hits, 5);
+update(hits, fn(n: int): int { n + 1 });
+
+print(get(hits));       # 6
+print(version(hits));   # 2: one per write
+```
+
+| Function | Signature | Effect |
+|----------|-----------|--------|
+| `state(value)` | `(T) -> State<T>` | creates a cell |
+| `get(s)` | `(State<T>) -> T` | reads the current value |
+| `set(s, value)` | `(State<T>, T) -> Empty` | replaces the value |
+| `update(s, f)` | `(State<T>, (T) -> T) -> Empty` | replaces the value with `f` applied to it |
+| `version(s)` | `(State<T>) -> int` | number of writes since creation |
+| `map(s, f)` | `(State<T>, (T) -> U) -> State<U>` | creates an independent cell holding `f(value)` |
+| `derive(s, f)` | `(State<T>, (T) -> T) -> State<T>` | same as `map`, keeping the type `T` |
+
+`map` and `derive` compute their value once: later writes to `s` do not reach the new cell.
+
+The value keeps its type. An `update` whose function returns another type is rejected:
+
+```typr compile_fail
+let hits: State<int> <- state(0);
+update(hits, fn(n: int): char { "one more" });
+```
+
+#### Copying a state shares it
+
+A `State` compiles to an R environment, so it has reference semantics. Binding it to another name,
+or passing it to a function, shares the cell. Use `map` to get a separate one:
+
+```typr
+let a: State<int> <- state(1);
+let b <- a;             # same cell
+let c <- map(a, fn(n: int): int { n });   # new cell
+
+set(b, 10);
+print(get(a));          # 10
+print(get(c));          # 1
+```
+
+#### Private state in a closure
+
+A function can keep a cell to itself by creating it in an enclosing function. This is the TypR
+counterpart of R's `<<-` counter:
+
+```typr
+let make_counter <- fn(): () -> int {
+  let count <- state(0);
+  fn(): int { update(count, fn(n: int): int { n + 1 }); get(count) }
+};
+
+let tick <- make_counter();
+print(tick());   # 1
+print(tick());   # 2
+```
+
+#### Current limitations
+
+These two are compiler bugs in TypR 0.7.1:
+
+- **A function you write cannot take a `State` as its first parameter.** It type-checks, then the
+  call fails at run time with an R `UseMethod` error. Put the state in a later position:
+
+  ```typr
+  let add_to <- fn(by: int, cell: State<int>): int {
+    update(cell, fn(n: int): int { n + by });
+    get(cell)
+  };
+
+  let total: State<int> <- state(0);
+  print(add_to(3, total));   # 3
+  print(get(total));         # 3
+  ```
+
+- **`set` does not check the type of the new value at compile time.** `set(hits, "a")` on a
+  `State<int>` is accepted by `typr check` and stops at run time with `State type mismatch`.
 
 ---
 
@@ -5076,6 +5389,10 @@ See [Interfaces & Structural Validation](interfaces.md) for details.
 ### Union types
 
 ```typr
+# --- setup ---
+type Movable <- interface { mv: (Self, int, int) -> Self };
+type Drawable <- interface { draw: (Self) -> char };
+# -------------
 type Shape <- .Circle(num) | .Square(num);
 type Combined <- Movable & Drawable;          # intersection of interfaces
 ```
@@ -5725,6 +6042,114 @@ Point:{ ...source };    # "runtime" spread (structural) — one per constructor,
 
 ---
 
+### Updating a field
+
+There are three ways to change a field. The first writes into the record, and the other two build a new one.
+
+#### In place: `record$field <- value`
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s$verbose <- false;
+s$level <- s$level + 1;
+```
+
+The left of `<-` is a variable followed by a chain of `$field`, so nested records work too:
+
+```typr
+let cfg <- :{ db = :{ host = "localhost", port = 5432 } };
+cfg$db$port <- 6543;
+```
+
+This transpiles to the same line in R (`s$verbose <- FALSE`). The compiler checks two things:
+
+- the field must already exist. `$` never adds a field;
+- the new value must be a subtype of the field's type. On a named type (`Settings`), that type is the declared one. On an anonymous record, the literal is widened first: after `let s <- :{ verbose = true };`, `s$verbose <- false;` is accepted, and `s$verbose` is now `bool`.
+
+```typr compile_fail
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s$level <- "high";   # type int doesn't match type "high"
+s$debug <- true;     # Settings doesn't have a field 'debug'
+```
+
+#### As a checked expression: update or extend
+
+`r$:{ ... }` returns a copy where only existing fields may be changed. `r$::{ ... }` returns a
+copy where only new fields may be added:
+
+```typr noplayground
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+let quiet  <- s$:{ verbose = false };            # Settings
+let traced <- s$::{ trace = true };              # Settings with trace: bool
+let both   <- s$:{ level = 3 }$::{ trace = true };
+```
+
+Every update value must fit the field's type. Update and extension reject the other's case:
+
+```typr compile_fail
+type Settings <- list { verbose: bool, level: int };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+let bad_update <- s$:{ trace = true };  # trace does not exist
+let bad_extend <- s$::{ level = 2 };    # level already exists
+```
+
+The forms emit a shallow `spread()` merge, so nested records are replaced as a whole instead of
+merged recursively. They can chain with method calls, and `!;` can put the copy back:
+
+```typr noplayground
+s$:{ level = 2 }!;   # ≡ s <- s$:{ level = 2 };
+```
+
+#### As a spread literal
+
+`:{ ...source, field = value }` copies `source`, then overrides and adds fields in one unchecked
+split:
+
+```typr noplayground
+let quiet  <- :{ ...s, verbose = false };
+let traced <- :{ ...s, trace = true };
+s <- :{ ...s, level = 3 };
+```
+
+Use `$:{}` or `$::{}` instead when field names and field types must be checked.
+
+#### Through a function: `!;`
+
+A function that returns the modified record, combined with the [implicit mutation](bindings-mutation.md#reassignment--mutation) `expr!;`, reads as a setter:
+
+```typr
+type Settings <- list { verbose: bool, level: int };
+let silence <- fn(x: Settings): Settings { :{ ...x, verbose = false } };
+let s: Settings <- :{ verbose = true, level = 1 };
+
+s |> silence()!;   # ≡ s <- silence(s);
+```
+
+#### Reassignment and dot
+
+Reassigning an unannotated anonymous record widens its literal fields recursively. A binding
+introduced with an explicit type keeps that declared type for every reassignment:
+
+```typr noplayground
+let x <- :{ val = true };
+x <- :{ ...x, val = false };     # anonymous record, val: bool
+
+let s: Settings <- :{ verbose = true, level = 1 };
+s <- s$::{ trace = true };        # accepted as a subtype; s stays Settings
+```
+
+`.` reads fields and calls methods, but never writes one:
+`s.verbose <- false;` is a syntax error. Use `s$verbose <- false;`.
+
+---
+
 ### Records that keep the caller's type
 
 A record type written out in both a parameter and the return type is a minimum, and the caller's
@@ -5911,6 +6336,7 @@ match s {
 
 | Pattern | Example | Description |
 |---------|---------|-------------|
+| Literal | `0 => a`, `"a" => a`, `true => a` | matches a value |
 | Tag with binding | `.Some(a) => a` | destructures and binds the payload |
 | Tag without binding | `.None => 0` | matches a zero-payload tag |
 | Type pattern | `x as int => x + 1` | type cast/refinement |
@@ -5918,6 +6344,50 @@ match s {
 | Tuple pattern | `:{a, b} => a` | destructures a tuple |
 | Wildcard | `_ => default` | matches anything |
 | Variable | `v => v` | binds and returns |
+
+---
+
+### Literal patterns
+
+A branch can name an integer, a number, a string or a boolean. It runs when the value is equal to it.
+
+```typr noplayground
+let describe <- fn(n: int): char {
+    match n {
+        0 => "none",
+        1 => "one",
+        _ => "many"
+    }
+};
+```
+
+`int`, `num` and `char` have too many values to list, so such a match needs a catch-all (`_` or a
+name). When the type lists its values, TypR checks that every one is handled:
+
+```typr noplayground
+type Direction <- "north" | "south";
+
+let sgn <- fn(d: Direction): int {
+    match d {
+        "north" => 1,
+        "south" => -1
+    }
+};
+```
+
+The same applies to `bool`: `true` and `false` together cover it.
+
+```typr noplayground
+let f <- fn(x: bool): int { match x { true => 1 } };
+```
+
+- A name is always a binding: it is never compared with a variable of the same name.
+- There is no implicit conversion: `1` does not match a `num` value.
+- The scrutinee must be a scalar, and a literal cannot be repeated.
+- Equality on `num` is exact: `0.3` does not match `0.1 + 0.2`.
+- `NA` fails every literal test and reaches the catch-all. Without one, R stops with
+  `match: no branch for this value`.
+- Number literals are not supported on the `rust` target.
 
 ---
 
@@ -5998,8 +6468,8 @@ Only infix operators have a precedence. `<-`, `->`, `=`, `...` and `;` never tak
 
 | Operator | Meaning |
 |---|---|
-| `::` | Module member access. A historical alias of `$`, which it parses to. |
-| `$` | Record field and module member access. |
+| `::` | Module member access. A historical alias of `$`; after `$` it also begins `$::{` record-field extension. |
+| `$` | Record field/module access, in-place field assignment, and the receiver prefix for `$:{` updates and `$::{` extensions. |
 | `.` | UFCS call `x.f(y)` ≡ `f(x, y)`, and positional tuple access `t.1` (1-based). |
 | `\|>` | Pipe: `x \|> f()` ≡ `f(x)`. |
 | `\(x) ...` | R 4.1's lambda shorthand. |
@@ -6291,6 +6761,30 @@ TypR will look for `person.ty` and `utils.ty`, parse, type-check, and transpile 
 
 ---
 
+### Module contracts
+
+In a project with a ledger, a contract file (`spec/*.spec.ty`) can describe a
+module of `TypR/` with a `module` block. The block's types live in the contract
+module `spec::<name>`, imported like any other module member; each `@name: T;`
+in it promises a public member of exactly that type.
+
+```typr noplayground
+# spec/coords.spec.ty
+module coords {
+    type Coords <- [2, int];
+    @origin: () -> Coords;
+};
+
+# TypR/coords.ty
+use spec::coords::Coords;
+@pub let origin <- fn(): Coords { [0, 0] };
+```
+
+`spec` is a reserved module name. See [Keep a project ledger](/docs/howto/project-ledger#put-a-module-under-contract)
+for the checks and their error codes.
+
+---
+
 ## Interfaces & Structural Validation
 
 This page covers interfaces in TypR — a way to describe structural capabilities without modifying the original types.
@@ -6433,6 +6927,10 @@ The rules, in short:
 ### Intersection of interfaces
 
 ```typr
+# --- setup ---
+type Movable <- interface { mv: (Self, int, int) -> Self };
+type Drawable <- interface { draw: (Self) -> char };
+# -------------
 type Combined <- Movable & Drawable;   # intersection of interfaces
 ```
 
@@ -6734,7 +7232,7 @@ A side-by-side comparison of R and TypR.
 | Pattern matching | `switch()`, barely typed | `match` with tag/type/record/tuple/wildcard patterns |
 | Modules | packages / `local()` / ad-hoc environments | `module M { ... }` → R environment, explicit `@pub` visibility |
 | Generics | none (dynamic S3 dispatch) | type parameters `T`, kind sigils (`%R @I ^S ?B #N`) |
-| Mutation | `x <- f(x)` explicit | `expr!;` sugar + `State` for real shared mutation |
+| Mutation | `x <- f(x)` explicit | `expr!;` sugar + [`State<T>`](bindings-mutation.md#shared-mutable-state) for real shared mutation |
 | Output | R directly executed | transpiles to idiomatic R (`R/*.R`) — 100% of generated R is readable and executable as-is |
 
 ---
