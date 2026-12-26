@@ -85,7 +85,7 @@ s$debug <- true;     # Settings doesn't have a field 'debug'
 `r$:{ ... }` returns a copy where only existing fields may be changed. `r$::{ ... }` returns a
 copy where only new fields may be added:
 
-```typr
+```typr noplayground
 type Settings <- list { verbose: bool, level: int };
 let s: Settings <- :{ verbose = true, level = 1 };
 
@@ -107,7 +107,7 @@ let bad_extend <- s$::{ level = 2 };    # level already exists
 The forms emit a shallow `spread()` merge, so nested records are replaced as a whole instead of
 merged recursively. They can chain with method calls, and `!;` can put the copy back:
 
-```typr
+```typr noplayground
 s$:{ level = 2 }!;   # ≡ s <- s$:{ level = 2 };
 ```
 
@@ -116,7 +116,7 @@ s$:{ level = 2 }!;   # ≡ s <- s$:{ level = 2 };
 `:{ ...source, field = value }` copies `source`, then overrides and adds fields in one unchecked
 split:
 
-```typr
+```typr noplayground
 let quiet  <- :{ ...s, verbose = false };
 let traced <- :{ ...s, trace = true };
 s <- :{ ...s, level = 3 };
@@ -141,7 +141,7 @@ s |> silence()!;   # ≡ s <- silence(s);
 Reassigning an unannotated anonymous record widens its literal fields recursively. A binding
 introduced with an explicit type keeps that declared type for every reassignment:
 
-```typr
+```typr noplayground
 let x <- :{ val = true };
 x <- :{ ...x, val = false };     # anonymous record, val: bool
 

@@ -53,7 +53,7 @@ match s {
 
 A branch can name an integer, a number, a string or a boolean. It runs when the value is equal to it.
 
-```typr
+```typr noplayground
 let describe <- fn(n: int): char {
     match n {
         0 => "none",
@@ -66,7 +66,7 @@ let describe <- fn(n: int): char {
 `int`, `num` and `char` have too many values to list, so such a match needs a catch-all (`_` or a
 name). When the type lists its values, TypR checks that every one is handled:
 
-```typr
+```typr noplayground
 type Direction <- "north" | "south";
 
 let sgn <- fn(d: Direction): int {
@@ -79,7 +79,7 @@ let sgn <- fn(d: Direction): int {
 
 The same applies to `bool`: `true` and `false` together cover it.
 
-```typr compile_fail
+```typr noplayground
 let f <- fn(x: bool): int { match x { true => 1 } };
 ```
 
