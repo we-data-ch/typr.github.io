@@ -1,4 +1,18 @@
 {
   "$comment": "RFCs of we-data-ch/typr already reflected in this site. Written by the sync-rfcs skill, read by scripts/rfc-status.mjs. See rfcs/README.md.",
-  "rfcs": []
+  "rfcs": [
+    {
+      "slug": "erasure-at-the-native-boundary",
+      "title": "Erasure at the native boundary",
+      "status": "implemented",
+      "implemented_in": "0.7.0",
+      "source_hash": "sha256:f3a48391a023219d4850aefc47ccf146ad48e5f98016bb4c56e17bc1d83aa46b",
+      "pages": [
+        "docs/concepts/known-pitfalls.md",
+        "docs/reference/r-typr.md"
+      ],
+      "applied": "2026-12-26",
+      "note": "already documented"
+    }
+  ]
 }
