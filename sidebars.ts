@@ -51,6 +51,7 @@ const sidebars: SidebarsConfig = {
         'reference/modules',
         'reference/interfaces',
         'reference/signatures',
+        'reference/stdlib',
         'reference/escape-hatches',
         'reference/cheatsheet',
         'reference/r-typr',

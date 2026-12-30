@@ -179,6 +179,13 @@ case flips to `fixed` once the parser accepts it. Remove this note when that
 happens.
 :::
 
+:::tip Native string splitting
+For new code, use the built-in `split(s, sep)` intrinsic: `"alfa,bravo".split(",")`
+type-checks as `[char]` and emits `strsplit(..., fixed = TRUE)[[1]]` with a literal
+separator, without the `as!` cast or the parser quirk above. It also lifts
+element-wise over `[char]` vectors. See [Standard library](/docs/reference/stdlib#split).
+:::
+
 ## `typr check`: your new best friend
 
 Before building anything, ask the compiler what it thinks:

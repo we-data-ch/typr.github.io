@@ -448,6 +448,21 @@ lie *plus fort* que l'arithmétique, contrairement à la plupart des langages.
 | 2 | `+` `-` | additif |
 | 1 (faible) | `== != < > <= >=`, `and/&&/&`, `or/\|\|/\|`, `%op%` | comparaison, logique, opérateurs custom |
 
+### Opérateurs personnalisés
+
+Une fonction à deux paramètres dont le nom entre backticks est fait de symboles définit un
+opérateur, qui s'utilise sans backticks (`rfcs/0000-custom-operators.md`) :
+
+```typr
+let `>>` <- fn(f: (A) -> B, g: (B) -> C): (A) -> C { fn(x: A): C { g(f(x)) } };
+let h <- inc >> double;     # R : `%>>%`(inc, double)
+```
+
+Au moins deux caractères parmi `< > = & | + * / ^ ~ ?` (`-` et `!` sont exclus, donc `x>-1` garde
+son sens). `=>`, `|>`, `//` et `/*` sont réservés. `` `>>` `` et `` `%>>%` `` sont le même nom. Tous
+les opérateurs personnalisés ont la priorité la plus faible et s'associent à gauche. Deux
+surcharges sur des types fonction sont refusées (T077) : un projet n'a qu'un seul `>=>`.
+
 ### UFCS — `.` et `|>`
 
 ```typr
@@ -481,7 +496,7 @@ xs as! [Any, int]           # cast vers un type structurel inline (pas un alias)
 1:2:10      # ≡ seq(1, 10, 2) — pas explicite au milieu
 ```
 
-Les variantes doublées (`++ -- ** // %% @@ .. $$ |>>`) et `@`/`@@`/`=` en infixe ont été retirées
+Les variantes doublées (`-- // %% @@ .. $$`, et `++ ** |>>` tant qu'aucune fonction ne les définit) et `@`/`@@`/`=` en infixe ont été retirées
 du tokenizer (`components/language/operators.rs::op()`/`pipe_op()`) — aucune n'avait de bras de
 typage/transpilation ni de signature stdlib `` `op` `` pour les porter, contrairement à
 `+ - * / % && || ...` qui retombent réellement sur un appel de fonction stdlib. Les laisser
@@ -592,6 +607,36 @@ libres ont ce type comme premier paramètre « l'implémente », sans mot-clé `
 où `I` est un alias d'interface n'est donc jamais un vrai appel de fonction (les alias vivent dans
 un espace de noms séparé des variables) — c'est un contrôle de compatibilité à la compilation qui
 échoue avec `InterfaceNotSatisfied` / `IncompatibleInterfaceMethod`.
+
+### Interfaces paramétrées
+
+Une interface peut porter des paramètres de type, utilisés dans les signatures de ses méthodes :
+
+```typr
+type Predictor<X, Y> <- interface { predict_one: (Self, X) -> Y };
+type Line <- list { slope: num, origin: num };
+let predict_one <- fn(m: Line, x: num): num { m$slope * x + m$origin };
+```
+
+`Line` satisfait `Predictor<num, num>`, mais pas `Predictor<char, num>` : les paramètres sont
+substitués dans les méthodes avant de vérifier la capacité structurelle. Ils sont effacés dans le R
+émis. Un paramètre générique de la fonction peut être inféré de cette correspondance :
+
+```typr
+let apply_to <- fn(m: Predictor<X, Y>, x: X): Y { m.predict_one(x) };
+```
+
+Un générique qui n'est pas déclaré après le nom de l'interface est un générique de méthode, frais à
+chaque appel :
+
+```typr
+type Foldable<T> <- interface { fold_with: (Self, U, (U, T) -> U) -> U };
+```
+
+L'implémentation doit alors fonctionner pour tout `U`, et non pour le seul `int`. Un paramètre
+d'interface inutilisé, ou un générique de méthode présent seulement dans le retour, est refusé.
+L'appel `I<A>(x)` vérifie aussi `A` ; un type qui produit un `int` ne peut pas être validé comme
+`I<char>`.
 
 ### Plusieurs paramètres de même interface : `I@Id`
 

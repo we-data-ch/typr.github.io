@@ -86,7 +86,7 @@ On top of that, TypR takes inspiration from [Scala](https://www.scala-lang.org/)
    - [VS Code](https://code.visualstudio.com/download)
    - [Neovim](https://neovim.io/doc/install/)
 5. Add the TypR helper:
-   - **RStudio / Positron:** install `typr.runner_*.tar.gz` from the [latest release](https://github.com/we-data-ch/typr/releases)
+   - **RStudio / Positron:** install the `typr.runner` package from [we-data-ch/typr_runner](https://github.com/we-data-ch/typr_runner) (`devtools::install_github("we-data-ch/typr_runner")`)
    - **VS Code / Positron:** search "TypR" in the Marketplace
 
 For more details, see the [installation guide](reference/installation.md).

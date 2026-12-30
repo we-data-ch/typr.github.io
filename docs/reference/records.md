@@ -149,10 +149,8 @@ let s: Settings <- :{ verbose = true, level = 1 };
 s <- s$::{ trace = true };        # accepted as a subtype; s stays Settings
 ```
 
-`.` reads fields and calls methods, but never writes one:
-`s.verbose <- false;` is a syntax error. Use `s$verbose <- false;`.
-
 ---
+
 
 ## Records that keep the caller's type
 
