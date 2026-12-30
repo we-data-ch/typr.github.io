@@ -1,0 +1,27 @@
+# Use R6 objects from typed TypR code via Foreign<Any> and extern.
+# The R6 class stays in R; TypR wraps it with checked signatures.
+
+type R6Person <- Foreign<Any>;
+
+# Create an R6 object inside an R {} block (the constructor uses NSE).
+let p: R6Person <- R {
+  Person <- R6::R6Class("Person",
+    public = list(
+      name = NULL,
+      age = NULL,
+      initialize = function(name, age) {
+        self$name <- name
+        self$age <- age
+      },
+      greet = function() {
+        paste0("Hi, I'm ", self$name)
+      }
+    )
+  )
+  Person$new("Alice", 30)
+};
+
+# Call a method via an extern escape hatch (raw R body).
+let greet <- extern (p: R6Person) -> char r#"p$greet()"#;
+
+print(greet(p));

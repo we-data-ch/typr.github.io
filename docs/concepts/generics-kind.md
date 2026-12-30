@@ -35,11 +35,11 @@ Kind sigils are prefix characters that **constrain** what a generic parameter ca
 The `#N` sigil represents a **dimension**, so the size or index of an array. It is used when you need to track or enforce array lengths at the type level:
 
 ```typr noplayground
-let head <- fn(v: [#1, T]): T { v[0] };
+let head <- fn(v: [#N, T]): T { v[0] };
 
 # Here #N is inferred as 3
 let arr <- [1, 2, 3];
-let first <- head(arr);   # type-checks: #1 matches the first element
+let first <- head(arr);   # type-checks: #N matches the array length
 ```
 
 Index generics appear prominently in array and dataframe types:
@@ -82,8 +82,8 @@ The `@I` sigil constrains a generic to **any interface type**:
 ```typr noplayground
 type Movable <- interface { mv: (Self, int, int) -> Self };
 
-let move_all <- fn(items: [@I, T], dx: int, dy: int): [@I, T] {
-    # T must be an interface implementor
+let move_all <- fn(items: [#N, @I], dx: int, dy: int): [#N, @I] {
+    # @I is an interface-typed element; #N preserves the array length
     /* ... */
 };
 ```

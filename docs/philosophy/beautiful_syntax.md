@@ -9,14 +9,19 @@ Even though `TypR` is based on `R`, it has some quirks that make it a bit differ
 The `;` is now mandatory so people can have a better syntax. It can look painful at the beginning but people will be able to put it as a reflex like the `.` at the end of a sentence written in human language. 
 
 There is no more `.` in the naming convention.
-People could no more use `.` in the name of their types or functions. If you want to reuse existing R function that use `.` you can just replace it with `__`
+Bare identifiers cannot contain `.`. If you want to reuse an existing R function that uses `.`, you have two options: replace `.` with `__` (which TypR maps back to `.` in the emitted R), or wrap the full name in backticks to quote it as a literal identifier.
 
 ```typr noplayground
-# not allowed
+# not allowed — bare dot in an identifier
 data.frame(...) 
 
-# works and call the native `data.frame`
+# option 1: replace `.` with `__`
+# TypR emits `data.frame(...)` in R
 data__frame(...) 
+
+# option 2: quote the name with backticks
+# also calls the native `data.frame`
+`data.frame`(...) 
 ```
 
 ## Booleans!
@@ -37,37 +42,17 @@ print(false);
 
 ## Better pipelines
 
-I love the fact that R has a pipeline syntax. Unfortunately it's not as elegant as we want. A pipeline within R generally looks like this:
-
-```r
-data |> f1() |>
-	f2() |>
-	f3() |>
-	f4() |>
-	f5()
-```
-
-With TypR the elegance takes place now one can build more beautiful pipelines like this:
+I love the fact that R has a pipeline syntax. With TypR the elegance takes place now one can build more beautiful pipelines like this:
 
 ```typr
-# --- setup ---
-let data <- 1;
-let f1 <- fn(x: int): int { x + 1 };
-let f2 <- fn(x: int): int { x + 2 };
-let f3 <- fn(x: int): int { x + 3 };
-let f4 <- fn(x: int): int { x + 4 };
-let f5 <- fn(x: int): int { x + 5 };
-# ---------------
-
-data 
-	|> f1()
-	|> f2()
-	|> f3()
-	|> f4()
-	|> f5();
+"Hello world" 
+    |> toupper()
+	|> split()
+	|> rev()
+	|> paste(collapse = " ")
 ```
 
-It does exactly the same thing. The difference is the elegance and the readability. 
+The difference is the elegance and the readability, because the operators are aligned.
 
 ## Array notation
 
@@ -92,42 +77,24 @@ Compared to `c()`, one can only put side by side elements of the same type witho
 For those who have the nostalgia of the OOP notation. We have the uniform function call.
 
 ```typr
-# --- setup ---
-let data <- 1;
-let f1 <- fn(x: int): int { x + 1 };
-let f2 <- fn(x: int): int { x + 2 };
-let f3 <- fn(x: int): int { x + 3 };
-let f4 <- fn(x: int): int { x + 4 };
-let f5 <- fn(x: int): int { x + 5 };
-# ---------------
-
-data 
-	|> f1()
-	|> f2()
-	|> f3()
-	|> f4()
-	|> f5();
+# With the pipeline operator
+"Hello world" 
+    |> toupper()
+	|> split()
+	|> rev()
+	|> paste(collapse = " ")
 ```
 
 ```typr
-# --- setup ---
-let data <- 1;
-let f1 <- fn(x: int): int { x + 1 };
-let f2 <- fn(x: int): int { x + 2 };
-let f3 <- fn(x: int): int { x + 3 };
-let f4 <- fn(x: int): int { x + 4 };
-let f5 <- fn(x: int): int { x + 5 };
-# ---------------
-
-data 
-	.f1()
-	.f2()
-	.f3()
-	.f4()
-	.f5();
+# With method call
+"Hello world" 
+    .toupper()
+	.split()
+	.rev()
+	.paste(collapse = " ")
 ```
 
-For some, it's simpler and more ergonomic. It goes along with the philosophy of TypR since each function will become an R S3 method by default (so it is still OOP).
+For some, it's simpler and more ergonomic. It goes along with the philosophy of TypR since each function will become an S3 method by default in R (so it is still OOP).
 
 ## Beautiful Type Constructor
 
@@ -141,7 +108,7 @@ list(
 )
 ```
 
-We still keep the original syntax but we had another syntax.
+We still keep the original syntax but we add another syntax.
 
 ```r
 # classic list constructor in TypR
@@ -151,12 +118,12 @@ We still keep the original syntax but we had another syntax.
 }
 ```
 
-In R, lists are the equivalent of records in other languages.
+In R, lists are the equivalent of records in other languages. One can look at them as `object`, but `reccord` si a more accurate term given their behaviour.
 
-One can create some personalized lists within the code with the help of a custom list type. You define an alias that targets a list type and you can use this alias to build other types.
+One can create some personalized lists within the code with the help of a [custom list type](/docs/tutorials/typed-data-modeling/). You define an alias that targets a list type and you can use this alias to build other types.
 
 ```typr
-# Define an alias other a list type
+# Define an alias over a list type
 type Person <- list {
 	name: char,
 	age: int
@@ -193,7 +160,7 @@ let p: PersonOrInt <- PersonOrInt.Person:{name: "Bob", age: 12};
 
 ## Partial function application
 
-Currying is one of the most powerful elements of functional programming. Languages like haskell do it well. But to be more practical, it's better to be able to pick which parameter to fix with a defined value.
+Currying is one of the most powerful elements of functional programming. Languages like Haskell do it well. But to be more practical, it's better to be able to pick which parameter to fix with a defined value.
 
 ```typr
 # Create a function

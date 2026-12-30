@@ -5,8 +5,8 @@
 <meta name="generator" content="Docusaurus v3.8.1">
 <title data-rh="true">FAQ | TypR</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://we-data-ch.github.io/typr.github.io/img/typr.png"><meta data-rh="true" name="twitter:image" content="https://we-data-ch.github.io/typr.github.io/img/typr.png"><meta data-rh="true" property="og:url" content="https://we-data-ch.github.io/typr.github.io/docs/faq"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="FAQ | TypR"><meta data-rh="true" name="description" content="Frequently asked questions about TypR for R users."><meta data-rh="true" property="og:description" content="Frequently asked questions about TypR for R users."><link data-rh="true" rel="icon" href="/typr.github.io/img/typr.ico"><link data-rh="true" rel="canonical" href="https://we-data-ch.github.io/typr.github.io/docs/faq"><link data-rh="true" rel="alternate" href="https://we-data-ch.github.io/typr.github.io/docs/faq" hreflang="en"><link data-rh="true" rel="alternate" href="https://we-data-ch.github.io/typr.github.io/docs/faq" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"FAQ","item":"https://we-data-ch.github.io/typr.github.io/docs/faq"}]}</script><link rel="alternate" type="application/rss+xml" href="/typr.github.io/blog/rss.xml" title="TypR RSS Feed">
 <link rel="alternate" type="application/atom+xml" href="/typr.github.io/blog/atom.xml" title="TypR Atom Feed"><link rel="stylesheet" href="/typr.github.io/assets/css/styles.b4a75a10.css">
-<script src="/typr.github.io/assets/js/runtime~main.f2033126.js" defer="defer"></script>
-<script src="/typr.github.io/assets/js/main.feb975a3.js" defer="defer"></script>
+<script src="/typr.github.io/assets/js/runtime~main.544f5ceb.js" defer="defer"></script>
+<script src="/typr.github.io/assets/js/main.5e2bf5e8.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg xmlns="http://www.w3.org/2000/svg" style="display: none;"><defs>
@@ -50,7 +50,7 @@
 <p>One important nuance: TypR is <strong>not</strong> a strict superset of R. It is a dialect of R with design ideas borrowed from Rust, Scala, Nim, and Roc.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="6-does-typr-add-system-dependencies">6. Does TypR add system dependencies?<a href="#6-does-typr-add-system-dependencies" class="hash-link" aria-label="Direct link to 6. Does TypR add system dependencies?" title="Direct link to 6. Does TypR add system dependencies?">​</a></h3>
 <p>No. The transpiler ships as a single binary. The compiled result has <strong>no dependency on Rust whatsoever</strong>—Rust is only the language the transpiler is written in.</p>
-<p>You can work from the command line (<code>typr build</code>), in a compatible IDE, or in RStudio via the <a href="https://www.youtube.com/watch?v=GMo20g__nOc" target="_blank" rel="noopener noreferrer"><code>typr_runner</code></a> package. An LSP and a formatter are in development.</p>
+<p>You can work from the command line (<code>typr build</code>), in a compatible IDE, or in RStudio/Positron via the <a href="https://github.com/we-data-ch/typr_runner" target="_blank" rel="noopener noreferrer"><code>typr.runner</code></a> package. The language server (<code>typr lsp</code>) is shipped and powers the VS Code, RStudio/Positron, and Vim/Neovim integrations; a formatter is still in development.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="7-is-typr-just-r-with-rust-syntax">7. Is TypR just R with Rust syntax?<a href="#7-is-typr-just-r-with-rust-syntax" class="hash-link" aria-label="Direct link to 7. Is TypR just R with Rust syntax?" title="Direct link to 7. Is TypR just R with Rust syntax?">​</a></h3>
 <p>No. TypR is <strong>gradually typed</strong>: plain R code is valid TypR code, so you can start with normal R and add types incrementally. If you know R, you already know the base syntax of TypR.</p>
 <p>On top of that, TypR takes inspiration from <a href="https://www.scala-lang.org/" target="_blank" rel="noopener noreferrer">Scala</a>, <a href="https://nim-lang.org/" target="_blank" rel="noopener noreferrer">Nim</a>, and <a href="https://www.roc-lang.org/" target="_blank" rel="noopener noreferrer">Roc</a>, not just Rust.</p>
@@ -58,31 +58,26 @@
 <h2 class="anchor anchorWithStickyNavbar_LWe7" id="getting-started">Getting started<a href="#getting-started" class="hash-link" aria-label="Direct link to Getting started" title="Direct link to Getting started">​</a></h2>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="8-how-do-i-install-it">8. How do I install it?<a href="#8-how-do-i-install-it" class="hash-link" aria-label="Direct link to 8. How do I install it?" title="Direct link to 8. How do I install it?">​</a></h3>
 <ol>
-<li>Install a recent version of R.</li>
-<li>Get the <code>typr</code> compiler:<!-- -->
+<li>Get the <code>typr</code> compiler with one command:<!-- -->
 <ul>
-<li><strong>Binaries:</strong> Windows, macOS, or Linux from the <a href="https://github.com/we-data-ch/typr/releases/" target="_blank" rel="noopener noreferrer">Releases page</a></li>
-<li><strong>Docker:</strong> <code>docker pull fabricehategekimana/typr:latest</code></li>
-<li><strong>Cargo:</strong> if you already have Rust installed, <code>cargo install typr</code></li>
+<li><strong>Linux / macOS:</strong> <code>curl -fsSL https://we-data-ch.github.io/typr.github.io/install/install.sh | sh</code></li>
+<li><strong>Windows (PowerShell):</strong> <code>irm https://we-data-ch.github.io/typr.github.io/install/install.ps1 | iex</code></li>
+<li>Other channels: Homebrew (<code>brew install we-data-ch/typr/typr</code>), binaries from the <a href="https://github.com/we-data-ch/typr/releases/" target="_blank" rel="noopener noreferrer">Releases page</a>, <code>docker pull fabricehategekimana/typr:latest</code>, or <code>cargo install typr</code> if you already have Rust.</li>
 </ul>
 </li>
 <li>Verify with <code>typr --version</code>.</li>
-<li>Install an IDE if you do not have one:<!-- -->
+<li>Install R if you do not have it yet: <code>typr setup-r</code> installs the latest release in your home directory via <a href="https://rig.r-lib.org/" target="_blank" rel="noopener noreferrer">rig</a>, with no administrator rights. (R can also be installed by hand.)</li>
+<li>Install an editor if you do not have one: <a href="https://docs.posit.co/ide/user/#rstudio-ide-oss-downloads" target="_blank" rel="noopener noreferrer">RStudio</a>, <a href="https://positron.posit.co/download" target="_blank" rel="noopener noreferrer">Positron</a>, <a href="https://code.visualstudio.com/download" target="_blank" rel="noopener noreferrer">VS Code</a>, or <a href="https://neovim.io/doc/install/" target="_blank" rel="noopener noreferrer">Neovim</a>.</li>
+<li>Add the TypR integration:<!-- -->
 <ul>
-<li><a href="https://docs.posit.co/ide/user/#rstudio-ide-oss-downloads" target="_blank" rel="noopener noreferrer">RStudio</a></li>
-<li><a href="https://positron.posit.co/download" target="_blank" rel="noopener noreferrer">Positron</a></li>
-<li><a href="https://code.visualstudio.com/download" target="_blank" rel="noopener noreferrer">VS Code</a></li>
-<li><a href="https://neovim.io/doc/install/" target="_blank" rel="noopener noreferrer">Neovim</a></li>
-</ul>
-</li>
-<li>Add the TypR helper:<!-- -->
-<ul>
-<li><strong>RStudio / Positron:</strong> install <code>typr.runner_*.tar.gz</code> from the <a href="https://github.com/we-data-ch/typr/releases" target="_blank" rel="noopener noreferrer">latest release</a></li>
-<li><strong>VS Code / Positron:</strong> search &quot;TypR&quot; in the Marketplace</li>
+<li><strong>RStudio / Positron:</strong> install the <code>typr.runner</code> package from <a href="https://github.com/we-data-ch/typr_runner" target="_blank" rel="noopener noreferrer">we-data-ch/typr_runner</a> (<code>devtools::install_github(&quot;we-data-ch/typr_runner&quot;)</code>)</li>
+<li><strong>VS Code / Positron:</strong> search &quot;TypR&quot; in the Marketplace (Open VSX for Positron)</li>
+<li><strong>Vim / Neovim:</strong> the <code>typr-vim-*.tar.gz</code> plugin from the latest release or a plugin manager</li>
 </ul>
 </li>
 </ol>
-<p>For more details, see the <a href="/typr.github.io/docs/reference/installation">installation guide</a>.</p>
+<p>R dependencies of a TypR project are managed by <a href="https://github.com/nbafrank/uvr" target="_blank" rel="noopener noreferrer">uvr</a>, which <code>typr new</code>/<code>typr use</code> call for you; see <a href="/typr.github.io/docs/howto/manage-r-dependencies">Manage R dependencies</a>. Once installed, keep <code>typr</code> up to date with <code>typr upgrade</code>.</p>
+<p>For more details, see the <a href="/typr.github.io/docs/reference/installation">installation guide</a> and <a href="/typr.github.io/docs/reference/editor-setup">editor setup</a>.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="9-what-does-typr-code-look-like">9. What does TypR code look like?<a href="#9-what-does-typr-code-look-like" class="hash-link" aria-label="Direct link to 9. What does TypR code look like?" title="Direct link to 9. What does TypR code look like?">​</a></h3>
 <p>Very close to R. The design principle is that typed code should still look like R, with minimal syntactic overhead:</p>
 <div class="language-typr codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#e1e4e8;--prism-background-color:#24292e"><div class="codeBlockContent_m3Ux"><pre tabindex="0" class="codeBlock_qGQc thin-scrollbar"><code class="codeBlockLines_p187"><span class="line"><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D"># Hello World in TypR</span></span>
@@ -122,8 +117,8 @@
 <li><strong>Any:</strong> <code>Any</code> as the escape hatch</li>
 <li><strong>Composite types:</strong>
 <ul>
-<li>Vectors — <code>Vector[3, int]</code> or <code>c(...)</code></li>
-<li>Arrays — <code>[3, int]</code>, written <code>[1, 2, 3]</code></li>
+<li>Native R vectors — <code>Vec[3, int]</code> or <code>c(...)</code> (which infers <code>Vec[3, int]</code>)</li>
+<li>Arrays — <code>[3, int]</code> (also spelled <code>Array[3, int]</code>), written <code>[1, 2, 3]</code></li>
 <li>Lists — <code>list { field: T, ... }</code></li>
 <li>Function types — <code>(T1, T2) -&gt; T3</code></li>
 </ul>
@@ -161,7 +156,7 @@
 <hr>
 <h2 class="anchor anchorWithStickyNavbar_LWe7" id="working-alongside-r">Working alongside R<a href="#working-alongside-r" class="hash-link" aria-label="Direct link to Working alongside R" title="Direct link to Working alongside R">​</a></h2>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="16-can-i-add-typr-to-an-existing-r-package-without-rewriting-everything">16. Can I add TypR to an existing R package without rewriting everything?<a href="#16-can-i-add-typr-to-an-existing-r-package-without-rewriting-everything" class="hash-link" aria-label="Direct link to 16. Can I add TypR to an existing R package without rewriting everything?" title="Direct link to 16. Can I add TypR to an existing R package without rewriting everything?">​</a></h3>
-<p>Yes. Just add a <code>TypR/</code> directory to a normal R package. It contains <code>.ty</code> files and a mandatory <code>main.ty</code> entry point. Run <code>typr build</code> and TypR generates plain R code into <code>R/</code> (typically helper files like <code>a_std.R</code>, <code>b_generic_functions.R</code>, <code>c_types.R</code>, plus <code>d_main.R</code> as the entry point). To <code>devtools</code>, <code>testthat</code>, <code>pkgdown</code>, and CRAN, it is just a regular package. <code>devtools::install()</code> and <code>library()</code> work unchanged.</p>
+<p>Yes. Just add a <code>TypR/</code> directory to a normal R package. It contains <code>.ty</code> files and a mandatory <code>main.ty</code> entry point. Run <code>typr build</code> and TypR generates plain R code into <code>R/</code> (<code>std.R</code>, <code>generic_functions.R</code>, <code>types.R</code>, <code>typr_registry.R</code>, and <code>main.R</code> as the transpiled entry point). To <code>devtools</code>, <code>testthat</code>, <code>pkgdown</code>, and CRAN, it is just a regular package. <code>devtools::install()</code> and <code>library()</code> work unchanged.</p>
 <p>Migration is gradual: file by file, function by function. Best practice is one file per type, wired together via the <code>mod</code> keyword (<code>mod person;</code> finds, checks, and transpiles <code>person.ty</code>). Be careful: if a <code>.ty</code> file would transpile to an <code>.R</code> file of the same name, it will overwrite it. Agree on a naming convention to avoid collisions.</p>
 <p>See the full walkthrough in <a href="/typr.github.io/blog/r-and-typr">R and TypR</a>.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="17-can-i-mix-typr-and-r-in-the-same-project">17. Can I mix TypR and R in the same project?<a href="#17-can-i-mix-typr-and-r-in-the-same-project" class="hash-link" aria-label="Direct link to 17. Can I mix TypR and R in the same project?" title="Direct link to 17. Can I mix TypR and R in the same project?">​</a></h3>
@@ -178,10 +173,10 @@
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0">toupper</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">(</span><span style="--shiki-light:#032F62;--shiki-dark:#9ECBFF">&quot;Hi&quot;</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">);   </span><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D"># fully type-checked</span></span>
 <span class="line"><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D"># toupper(7);    # compile-time error</span></span></code></pre></div></div>
-<p>This works for base R (<code>paste</code>, <code>cat</code>, <code>toupper</code>, …), functions from external packages, and even <strong>Rcpp</strong> packages whose functions you call with type signatures you write yourself. See the <a href="/typr.github.io/docs/reference/functions">functions reference</a> for more.</p>
+<p>This works for base R (<code>paste</code>, <code>cat</code>, <code>toupper</code>, …), functions from external packages, and even <strong>Rcpp</strong> packages whose functions you call with type signatures you write yourself. You can also reuse community-maintained signatures instead of writing them all: <code>typr types add</code> / <code>typr use</code> resolve an external type definition from the <a href="https://github.com/we-data-ch/registry" target="_blank" rel="noopener noreferrer">registry</a> and pin it in <code>typr.lock</code>, <code>typr search</code> surveys what is available, and <code>typr gen-types</code> generates a first <code>.ty</code> definition from an installed package&#x27;s exports (with <code>Any</code> parameters and returns). See the <a href="/typr.github.io/docs/reference/functions">functions reference</a> for annotations.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="19-what-does-a-compiled-package-contain">19. What does a compiled package contain?<a href="#19-what-does-a-compiled-package-contain" class="hash-link" aria-label="Direct link to 19. What does a compiled package contain?" title="Direct link to 19. What does a compiled package contain?">​</a></h3>
 <p>Currently, the transpiler emits <strong>standard S3-based R</strong>. Transpiling to S7 is under discussion, but S7 may not be rich enough to sustain TypR&#x27;s type system. Either way, downstream users never need TypR installed to consume your package.</p>
-<p>TypR can also target other languages: <strong>JavaScript and WebAssembly</strong> are transpilation targets in addition to R. A related feature, <strong>JS Blocks</strong>, type-checks JavaScript strings meant for D3/Plotly/Shiny front-ends. See <a href="/typr.github.io/blog/r-js">TypR for the frontend?</a> for details.</p>
+<p>TypR&#x27;s default and primary target is <strong>R</strong>. A second target, <strong>Rust</strong>, is available: <code>typr check --target rust</code> checks that your code is portable, and <code>typr build --target rust</code> emits a Cargo project that can be packaged as a native binary, a library, a <code>wasm32</code> module (<code>--platform wasm</code>), or an extendr R extension (<code>--platform extendr</code>). WebAssembly is therefore a packaging of the Rust target, not a separate transpilation target; the <strong>JS</strong> target is dormant. Separately, <strong>JS Blocks</strong> (<code>JS { ... }</code>) type-check TypR-style code that compiles to a JavaScript string meant for D3/Plotly/Shiny front-ends. See <a href="/typr.github.io/blog/r-js">TypR for the frontend?</a> for details.</p>
 <hr>
 <h2 class="anchor anchorWithStickyNavbar_LWe7" id="advanced-language-features">Advanced language features<a href="#advanced-language-features" class="hash-link" aria-label="Direct link to Advanced language features" title="Direct link to Advanced language features">​</a></h2>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="20-how-do-function-calls-work-i-heard-something-about-methods-and-pipes">20. How do function calls work? I heard something about methods and pipes.<a href="#20-how-do-function-calls-work-i-heard-something-about-methods-and-pipes" class="hash-link" aria-label="Direct link to 20. How do function calls work? I heard something about methods and pipes." title="Direct link to 20. How do function calls work? I heard something about methods and pipes.">​</a></h3>
@@ -253,7 +248,7 @@
 <span class="line"></span>
 <span class="line"><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">points </span><span style="--shiki-light:#D73A49;--shiki-dark:#F97583">|&gt;</span><span style="--shiki-light:#6F42C1;--shiki-dark:#B392F0"> sum</span><span style="--shiki-light:#24292E;--shiki-dark:#E1E4E8">();   </span><span style="--shiki-light:#6A737D;--shiki-dark:#6A737D"># uses your type&#x27;s +</span></span></code></pre></div></div>
 <p>However, with <code>reduce</code>, the type system currently cannot infer which operator instance you mean, so you must write <code>points |&gt; reduce(`+`&lt;Point&gt;)</code>.</p>
-<p>TypR arrays are backed by a custom S3 object (<code>typed_vec</code>), which means <strong>native R vectors and data frames remain faster</strong> for raw numeric work. Bridges to native types and field accessors are planned but not yet shipped. See <a href="/typr.github.io/blog/vectorization-by-design">Vectorization by design</a>.</p>
+<p>TypR arrays are backed by a custom S3 object (<code>typed_vec</code>), which means <strong>native R vectors and data frames remain faster</strong> for raw numeric work. Native R vectors (<code>Vec[T]</code>, <code>c(...)</code>), typed data frames (<code>df[N]{...}</code>), and native intrinsics such as <code>split</code> are already supported; dedicated field accessors for <code>typed_vec</code> are planned but not yet shipped. See <a href="/typr.github.io/blog/vectorization-by-design">Vectorization by design</a>.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="23-what-other-type-system-features-exist">23. What other type-system features exist?<a href="#23-what-other-type-system-features-exist" class="hash-link" aria-label="Direct link to 23. What other type-system features exist?" title="Direct link to 23. What other type-system features exist?">​</a></h3>
 <p>The full toolkit includes: pattern matching, tagged unions, generics, interfaces, partial currying, union and intersection types, structural subtyping, row polymorphism, type aliases, and type inference.</p>
 <p>From the thesis heritage, <strong>multidimensional arrays are first-class</strong>: <code>[[1, 2, 3], [4, 5, 6]]</code> infers the recursive type <code>[2, [3, int]]</code>, enabling type-safe matrix operations (transpose, products). Type-safe ML packages and tensor types (<code>Tf[I, T]</code>) are feasible future directions.</p>
@@ -272,12 +267,12 @@
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="24-how-is-typr-different-from-r7-s4-or-checkmate-style-assertions">24. How is TypR different from R7, S4, or checkmate-style assertions?<a href="#24-how-is-typr-different-from-r7-s4-or-checkmate-style-assertions" class="hash-link" aria-label="Direct link to 24. How is TypR different from R7, S4, or checkmate-style assertions?" title="Direct link to 24. How is TypR different from R7, S4, or checkmate-style assertions?">​</a></h3>
 <p>R7 and S4 solve the class definition problem, but neither offers <strong>static analysis before runtime</strong>. Runtime validation packages check types as code executes; TypR checks them at compile time, then emits code that plays nicely with whatever class system your consumers expect. Validation code does not disappear—it moves from your maintenance burden to the compiler.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="25-can-rs-metaprogramming-do-runtime-type-checking-already">25. Can R&#x27;s metaprogramming do runtime type checking already?<a href="#25-can-rs-metaprogramming-do-runtime-type-checking-already" class="hash-link" aria-label="Direct link to 25. Can R&#x27;s metaprogramming do runtime type checking already?" title="Direct link to 25. Can R&#x27;s metaprogramming do runtime type checking already?">​</a></h3>
-<p>Yes. Several projects have built runtime validation for R, such as infix operators using active bindings. For data analysis, a lighter approach is genuinely better, and adopting TypR there would be a burden at best. TypR&#x27;s justification is being a <strong>framework</strong>: a real type system, a project manager, an LSP (in development), and a future formatter.</p>
+<p>Yes. Several projects have built runtime validation for R, such as infix operators using active bindings. For data analysis, a lighter approach is genuinely better, and adopting TypR there would be a burden at best. TypR&#x27;s justification is being a <strong>framework</strong>: a real type system, a project manager, a shipped LSP, and a formatter to come.</p>
 <h3 class="anchor anchorWithStickyNavbar_LWe7" id="26-how-does-typr-compare-to-vapour">26. How does TypR compare to vapour?<a href="#26-how-does-typr-compare-to-vapour" class="hash-link" aria-label="Direct link to 26. How does TypR compare to vapour?" title="Direct link to 26. How does TypR compare to vapour?">​</a></h3>
 <p><strong>vapour</strong> is another type-system project for R. TypR&#x27;s differentiators include:</p>
 <ul>
 <li>typing for multidimensional arrays and tensors</li>
-<li>multi-target transpilation (R, JavaScript, WebAssembly)</li>
+<li>multi-target transpilation (R and Rust, including <code>wasm32</code> packaging)</li>
 <li>type embedding</li>
 <li>row polymorphism</li>
 <li>uniform function call syntax</li>

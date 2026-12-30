@@ -154,6 +154,7 @@ in this list is not a keyword: it is an ordinary identifier. See
 | `@pub` | Makes a module member visible outside its `module`. |
 | `@testable` | Exposes a private member as `M$.test_<name>` under `typr build --test` only. |
 | `@extern` | Declares an R function that already exists: `@extern stats::sd: (x: [Any, num]) -> num;`. |
+| `@target` | Selects the compilation target for the annotated declaration or module. |
 | `@importFrom` | Hoists a roxygen2 `@importFrom`: `@importFrom dplyr filter select;`. |
 
 ### Constants
@@ -174,10 +175,15 @@ in this list is not a keyword: it is an ordinary identifier. See
 | Type | Meaning |
 |---|---|
 | `int` | Integer. |
+| `integer` | R spelling of `int`. |
 | `num` | Floating-point number. |
+| `numeric` | R spelling of `num`. |
 | `char` | Character string. |
+| `character` | R spelling of `char`. |
 | `bool` | Boolean. |
+| `boolean` | R spelling of `bool`. |
 | `logic` | Accepted alias of `bool`. |
+| `logical` | R spelling of `bool`. |
 | `Any` | Top type — every value satisfies it. |
 | `Empty` | Bottom type — no value satisfies it. The return type of a side-effect-only function. |
 | `Self` | Inside an `interface`, the type that implements it. |
@@ -192,11 +198,16 @@ in this list is not a keyword: it is an ordinary identifier. See
 | `Record[...]` | Bracket record type: `Record[name: char]`, variadic `Record[Fs..., id: int]`. |
 | `UnknownFunction` | The type given to an R function TypR knows nothing about. |
 | `dataframe[...]{...}` | Data frame with typed columns: `dataframe[#N]{ name: char }`. |
-| `data.frame` | R's own data-frame name, accepted as a type. |
-| `data__frame` | The `__` spelling of `data.frame` — `__` becomes `.` in the emitted R. |
+| `data_frame` | R-style spelling of `dataframe`. |
 | `list { ... }` | Record literal type: `list { x: int, y: int }`. |
 | `tuple { ... }` | Tuple literal type: `tuple { int, char }`. |
 | `df[...]{...}` | Short spelling of `dataframe`. |
+
+### Type modifiers
+
+| Modifier | Meaning |
+|---|---|
+| `exact` | Closed record or data-frame type: `exact list { a: int }` admits no extra fields. |
 
 ### Built-in constructors
 

@@ -42,10 +42,8 @@ address is the one above, then confirm.
 | Tool | Command | Systems |
 |---|---|---|
 | Homebrew | `brew install we-data-ch/typr/typr` | macOS |
-| Scoop | `scoop bucket add typr https://github.com/we-data-ch/scoop-bucket``scoop install typr` | Windows |
 
-Updates then go through the same tool (`brew upgrade typr`,
-`scoop update typr`).
+Updates then go through the same tool (`brew upgrade typr`).
 
 ## 2. Check that it works
 
@@ -104,9 +102,48 @@ A project can require a minimum R in its `uvr.toml`
 then stop with the R found and the fix (`typr setup-r --version 4.3`) when it is
 too old. See [Manage R dependencies](/docs/howto/manage-r-dependencies).
 
+## Update
+
+From version 0.7.0 on, `typr` updates itself. There is no need to come back to
+this page:
+
+```bash
+typr upgrade
+```
+
+It works the same on Linux, macOS and Windows. It asks for confirmation,
+downloads the latest release for your system, verifies its checksum, then
+replaces the binary in place. If anything fails, your current version stays as
+it is. `typr` never looks for updates by itself.
+
+| Option | Effect |
+|---|---|
+| `--check` | only report; exit 1 if an update is available |
+| `--dry-run` | print what would happen, download nothing |
+| `--version vX.Y.Z` | switch to a specific release, older ones included |
+| `--channel beta` | switch to the latest prerelease |
+| `--yes`, `-y` | do not ask (for CI) |
+| `--force` | replace the binary even if another tool manages it |
+
+If you installed TypR another way, `typr upgrade` changes nothing and prints
+what to do instead:
+
+| Installed with | Update with |
+|---|---|
+| Homebrew | `brew upgrade we-data-ch/typr/typr` |
+| Cargo | `cargo install typr --force` |
+| Docker | `docker pull fabricehategekimana/typr:latest` |
+
+- **Version 0.6.2 or older:** the command does not exist yet. Run the
+  [install command](#1-install-typr) once more; later updates can use
+  `typr upgrade`.
+- **Binary copied by hand outside your home directory** (such as
+  `/usr/local/bin`): `typr upgrade` refuses it unless you pass `--force`, and it
+  needs write access to that folder. It never asks for administrator rights.
+
 ## Options
 
-Both scripts take the same options.
+Both install scripts take the same options.
 
 | Option | Effect |
 |---|---|

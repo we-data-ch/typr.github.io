@@ -1,0 +1,30 @@
+# Typed business logic around dplyr's untyped NSE pipeline.
+# `R {}` blocks handle the tidyverse; typed functions carry the logic.
+
+@extern dplyr::filter: (data: Foreign<Any>, ...args: Any) -> Foreign<Any>;
+@extern dplyr::mutate: (data: Foreign<Any>, ...args: Any) -> Foreign<Any>;
+@extern dplyr::group_by: (data: Foreign<Any>, ...args: Any) -> Foreign<Any>;
+@extern dplyr::summarise: (data: Foreign<Any>, ...args: Any) -> Foreign<Any>;
+
+let compute_score <- fn(row: Foreign<Any>): num {
+  R { row$age * 0.3 + row$income * 0.7 }
+};
+
+let prepare <- fn(df: Foreign<Any>): Foreign<Any> {
+  R {
+    df |>
+      dplyr::filter(!is.na(age)) |>
+      dplyr::mutate(score = compute_score(.))
+  }
+};
+
+let summarize_by_group <- fn(
+  df: Foreign<Any>,
+  group_col: char
+): Foreign<Any> {
+  R {
+    df |>
+      dplyr::group_by(.data[[group_col]]) |>
+      dplyr::summarise(n = dplyr::n())
+  }
+};

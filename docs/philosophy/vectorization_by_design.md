@@ -387,7 +387,7 @@ reduce(points, `+`<Point>);
 #Point<9,12>
 ```
 
-We specify the type \<Point\> for the `+` operator because TypR's type system isn't doing this kind of inference yet. But as you can see, it summed all elements of points. One can also use a shortcut by using the `sum` function:
+The `<Point>` annotation on `` `+` `` is an explicit dispatch hint — it tells the compiler which overload to call when inference cannot settle on one. This is a deliberate feature rather than a workaround; see [why this type system](/docs/philosophy/type-system-design#forcing-dispatch-when-inference-cannot-decide) for the full explanation. As you can see, it summed all elements of points. One can also use a shortcut by using the `sum` function:
 
 ```typr
 # --- setup, from the previous blocks ---

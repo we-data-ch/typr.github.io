@@ -144,6 +144,7 @@ Every page is listed below. Fetch a page's `.md` URL to get its full Markdown so
 - [Refinements (refined types)](https://we-data-ch.github.io/typr.github.io/docs/reference/refinements.md): Refinement types: bounds on values and lengths such as int & (> 0), what is proven at compile time, what is checked at run time, validators and lim...
 - [Export a schema (typr schema)](https://we-data-ch.github.io/typr.github.io/docs/reference/schema.md): typr schema and the MCP schema tool: the versioned JSON format of type declarations, with refinements, literal unions and na, and the syntax of #! ...
 - [Functions](https://we-data-ch.github.io/typr.github.io/docs/reference/functions.md): Function definitions, calling conventions, signatures, and advanced patterns.
+- [Higher-Order Functions](https://we-data-ch.github.io/typr.github.io/docs/reference/higher-order-functions.md): Functions as values: passing, returning, storing, closures, generics, variance, and the standard map/filter/reduce.
 - [Records & Constructors](https://we-data-ch.github.io/typr.github.io/docs/reference/records.md): Record types, constructors, the spread operator, and named type embedding.
 - [Unions, Tags & Pattern Matching](https://we-data-ch.github.io/typr.github.io/docs/reference/unions-patterns.md): Tagged union types and the match expression.
 - [Operators & Precedence](https://we-data-ch.github.io/typr.github.io/docs/reference/operators.md): Every operator in TypR and its precedence rules.
@@ -151,6 +152,7 @@ Every page is listed below. Fetch a page's `.md` URL to get its full Markdown so
 - [Modules & Imports](https://we-data-ch.github.io/typr.github.io/docs/reference/modules.md): Organise code into modules and import symbols across files.
 - [Interfaces & Structural Validation](https://we-data-ch.github.io/typr.github.io/docs/reference/interfaces.md): Interfaces: describing structural capabilities without modifying the original types.
 - [Signatures, @extern & Foreign](https://we-data-ch.github.io/typr.github.io/docs/reference/signatures.md): Type aliases, opaque types, typeconstructors, and the signature system for declaring types without bodies.
+- [Standard Library](https://we-data-ch.github.io/typr.github.io/docs/reference/stdlib.md): Typed signatures, structural interfaces and compiler intrinsics from TypR's standard library.
 - [Escape Hatches](https://we-data-ch.github.io/typr.github.io/docs/reference/escape-hatches.md): Dropping out of TypR's type system to write raw R or JavaScript.
 - [TypR vs R — What Really Changes](https://we-data-ch.github.io/typr.github.io/docs/reference/cheatsheet.md): A side-by-side comparison of R and TypR.
 - [Compatibility with R](https://we-data-ch.github.io/typr.github.io/docs/reference/r-typr.md): Why TypR is a companion to R rather than a replacement, and how a TypR package stays an ordinary R package.

@@ -42,18 +42,27 @@ language server doesn't start.
 
 ### Install
 
-Download `typr.runner_*.tar.gz` from the [latest
-release](https://github.com/we-data-ch/typr/releases/latest), then install it
-as a local source package:
+The runner now lives in its own repository: [we-data-ch/typr_runner](https://github.com/we-data-ch/typr_runner).
+Install it from RStudio with `devtools`:
 
 ```r
-install.packages("typr.runner_<version>.tar.gz", repos = NULL, type = "source")
+devtools::install_github("we-data-ch/typr_runner")
 ```
 
-The asset is named after the release it belongs to, so `<version>` is the tag
-you just downloaded (`0.6.0` for `typr.runner_0.6.0.tar.gz`) — the filename has
-to match exactly, including the underscores. This installs the **typr.runner**
-package and registers its RStudio addins.
+This installs the **typr.runner** package and registers its RStudio addins.
+
+Verify that TypR is found:
+
+```r
+typr.runner::typr_path()
+typr.runner::typr_version()
+```
+
+If TypR is not found, set its location in your `.Rprofile`:
+
+```r
+options(typr.path = "/path/to/typr")
+```
 
 ### Usage
 

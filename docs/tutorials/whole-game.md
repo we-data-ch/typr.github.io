@@ -75,7 +75,7 @@ Writing TypR/main.ty
 Writing tests/testthat.R
 Writing README.md
 Package R 'regexcite' successfully created!
-Initializing renv...
+Initializing uvr...
 ```
 
 Move into the new directory and look around:
@@ -95,7 +95,8 @@ regexcite/
     testthat.R      # standard testthat entry point
   man/              # documentation (auto-generated)
   README.md
-  renv.lock         # environment snapshot
+  uvr.toml         # project and dependency manifest
+  .uvr/library/    # project-local R library
   rproj.Rproj       # RStudio project file
 ```
 
@@ -103,11 +104,11 @@ The layout is a standard R package with exactly one addition: the `TypR/`
 folder, which holds the typed `.ty` sources. Everything under `R/` is
 transpiled output and should never be edited directly.
 
-:::note renv today, Rig tomorrow
-`typr new` currently initializes [renv](https://rstudio.github.io/renv/) for
-environment and package management. A future release will switch to
-[Rig](https://github.com/r-lib/rig), Posit's R installation manager, for this
-role. The package layout and the rest of this tutorial stay the same.
+:::note uvr-managed environments
+`typr new` initializes a project-local [uvr](https://nbafrank.github.io/uvr/)
+environment by default. Dependencies are recorded in `uvr.toml` and installed
+in `.uvr/library/`. Use `typr new --no-uvr` only when you deliberately want to
+manage the R environment yourself.
 :::
 
 ## `git init`
@@ -173,6 +174,13 @@ bug catalog (`typr case`, case `0107-call-result-index-in-fn-tail`): every
 compiler run of the catalog re-checks that this snippet still fails, and the
 case flips to `fixed` once the parser accepts it. Remove this note when that
 happens.
+:::
+
+:::tip Native string splitting
+For new code, use the built-in `split(s, sep)` intrinsic: `"alfa,bravo".split(",")`
+type-checks as `[char]` and emits `strsplit(..., fixed = TRUE)[[1]]` with a literal
+separator, without the `as!` cast or the parser quirk above. It also lifts
+element-wise over `[char]` vectors. See [Standard library](/docs/reference/stdlib#split).
 :::
 
 ## `typr check`: your new best friend
@@ -308,13 +316,11 @@ equivalent assertion on the result. Support for the full testthat assertion
 surface is planned for a future release.
 :::
 
-:::caution A renv quirk (fixed in the next release)
-In the current release, `typr test` can fail inside a freshly scaffolded
-project because the renv environment does not see the globally installed
-`devtools` and `testthat` packages, even after `typr init`. As a workaround,
-run the tests from a plain R session at the project root with
-`devtools::test()`. This environment friction is exactly what the planned move
-to [Rig](https://github.com/r-lib/rig) will address in the next release.
+:::tip If the project has no uvr environment
+`typr test` uses the project's `.uvr/library/` when `uvr.toml` is present. If
+you created the project with `typr new --no-uvr`, install the dependencies in
+your chosen R environment first, or run the tests from a plain R session at
+the project root with `devtools::test()`.
 :::
 
 Commit the tests:

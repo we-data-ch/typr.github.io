@@ -14,6 +14,200 @@ type Movable <- interface { mv: (Self, int, int) -> Self };
 
 An interface describes a **structural capability**: any type whose free functions have this type as their first parameter "implements" it, without requiring an `impl` keyword.
 
+## Methods declared on a wider type
+
+A record or data frame also takes the methods declared on a wider one, when it
+has none of its own:
+
+```typr noplayground
+type Named <- list { name: char };
+type Cat <- list { name: char, lives: int };
+type Labelled <- interface { label: (Self) -> char };
+
+let label <- fn(n: Named): char { n$name };
+let tag <- fn(x: Labelled@L): char { x.label() };
+
+print(tag(Cat:{ name = "Tom", lives = 9 }));   # "Tom"
+```
+
+- A method declared on the type itself wins.
+- Among wider types, the narrowest one wins. If two unrelated ones both declare
+  the method, the type has no such method.
+- The return type is not rewritten: a `(Named) -> Named` function does not
+  satisfy `(Self) -> Self` for `Cat`.
+- A function whose first parameter is `Any`, a generic, an interface or a union
+  does not count. Primitives and arrays are not concerned.
+
+## Standard interfaces
+
+The standard library includes structural interfaces for common operations. The
+required function is selected from the class of its first argument, so every
+interface method has `Self` there.
+
+```typr noplayground
+type Additive <- interface { `+`: (Self, Self) -> Self, `-`: (Self, Self) -> Self };
+type Multiplicative <- interface { `*`: (Self, Self) -> Self };
+type Fractional <- interface { `/`: (Self, Self) -> Self };
+type Display <- interface { display: (Self) -> char };
+type Semigroup <- interface { combine: (Self, Self) -> Self };
+type Default <- interface { default_of: (Self) -> Self };
+type Parse <- interface { parse_as: (Self, char) -> Option<Self> };
+```
+
+`int` and `num` satisfy `Additive` and `Multiplicative`; only `num`
+satisfies `Fractional`, because `int / int` has type `num`. The four primitive
+types (`int`, `num`, `char` and `bool`) satisfy `Display`, `Default` and
+`Parse`. `Semigroup` has no primitive implementation: `int`, for example, has
+both addition and multiplication, so one implicit `combine` would be
+ambiguous.
+
+`Default` and `Parse` take a witness value only to select the implementation.
+The implementation must not inspect it:
+
+```typr noplayground
+let zero: int <- default_of(42);
+let parsed: Option<int> <- parse_as(0, "42");
+```
+
+The result of `parse_as` is `.None` when the text cannot be read as the
+witness type. Boolean parsing accepts `true`, `TRUE`, `false` and `FALSE`.
+
+`Monoid<T>` is deliberately a record rather than an interface. It carries an
+empty value and an operation explicitly, so one type can have several monoids
+and an empty array can still be folded:
+
+```typr noplayground
+type Monoid<T> <- list { empty: T, combine: (T, T) -> T };
+let sum: Monoid<int> <- :{ empty = 0, combine = fn(a: int, b: int): int { a + b } };
+```
+
+The binding needs the `Monoid<T>` annotation because `T` is not inferred from
+the record fields. The laws (associativity, and neutrality of `empty`) remain
+the author's responsibility.
+
+`Eq` and `Ord` are also structural interfaces:
+
+```typr noplayground
+type Eq <- interface { eq: (Self, Self) -> bool };
+type Ord <- interface { compare: (Self, Self) -> int };
+```
+
+The standard library provides both methods for `int`, `num`, `char` and
+`bool`. `compare` returns `-1`, `0` or `1`. `NA` and `NaN` are rejected by
+`eq` and `compare`. Atomic arrays use R's native `unique` and `sort`; arrays
+of records use the element's `eq` and `compare` methods.
+
+## Parameterized interfaces
+
+An interface can take type parameters. The parameters describe the types used
+by its methods, and are checked when a value satisfies the interface:
+
+```typr noplayground
+type Predictor<X, Y> <- interface { predict_one: (Self, X) -> Y };
+type Line <- list { slope: num, origin: num };
+let predict_one <- fn(m: Line, x: num): num { m$slope * x + m$origin };
+```
+
+`Line` satisfies `Predictor<num, num>`, but not `Predictor<char, num>` or
+`Predictor<num, char>`. The interface arguments are substituted into its
+methods before the implementation is checked. They are not runtime values;
+the emitted R is unchanged.
+
+Use concrete arguments when a function needs one particular shape, or put
+generics in the interface arguments to accept all shapes:
+
+```typr noplayground
+type Predictor<X, Y> <- interface { predict_one: (Self, X) -> Y };
+let at_zero <- fn(m: Predictor<num, num>): num { m.predict_one(0.0) };
+let apply_to <- fn(m: Predictor<X, Y>, x: X): Y { m.predict_one(x) };
+```
+
+When `X` or `Y` is generic, TypR infers it by matching the interface methods
+with the functions available for the concrete argument. Inference from two
+methods or another call argument must agree; otherwise the call is rejected.
+`I<A>` and `I<A>@Id` use the same `@Id` rules as unparameterized interfaces,
+but the hidden type variable is shared only when both the interface and its
+arguments are the same.
+
+An interface generic that is not listed after the interface name belongs to
+the method and is chosen independently at each call. This is useful for
+folding values into an accumulator of any type:
+
+```typr noplayground
+type Foldable<T> <- interface { fold_with: (Self, U, (U, T) -> U) -> U };
+```
+
+An implementation must work for every method generic. A method that only
+accepts `U = int` therefore does not satisfy `Foldable<T>`. Interface
+parameters must occur in a method signature, and a method generic used only
+in its return type is rejected because no call can infer it.
+
+The interface validator checks arguments as well as methods. For example, a
+type whose `get_it` returns `int` can still be passed where `Boxy<char>` is
+expected; the compiler no longer rejects this at the call site:
+
+```typr
+type Boxy<T> <- interface { get_it: (Self) -> T };
+type Point <- list { x: int };
+let get_it <- fn(p: Point): int { p$x };
+let wrong <- fn(p: Boxy<char>): int { 1 };
+wrong(Point:{ x = 1 });
+```
+
+The compiler reports the method that disagrees and, when possible, the
+interface instantiation that the concrete type does satisfy.
+
+## Statistics and machine-learning interfaces
+
+The standard library also declares interfaces for statistics and machine
+learning. They are always available; no import is required. They have no
+primitive implementations, so they only constrain user-defined types that
+provide the corresponding methods.
+
+The statistical interfaces are:
+
+```typr noplayground
+type ContinuousDistribution <- interface {
+  density: (Self, num) -> num,
+  cdf: (Self, num) -> num,
+  quantile: (Self, num) -> num,
+  sample: (Self, int) -> [#N, num]
+};
+
+type DiscreteDistribution <- interface {
+  mass: (Self, int) -> num,
+  cdf: (Self, num) -> num,
+  quantile: (Self, num) -> int,
+  sample: (Self, int) -> [#N, int]
+};
+
+type OnlineStatistic<X, R> <- interface {
+  update_with: (Self, X) -> Self,
+  merge_with: (Self, Self) -> Self,
+  finalize: (Self) -> R
+};
+```
+
+The machine-learning interfaces are parameterized by their input and output
+types:
+
+```typr noplayground
+type Predictor<X, Y> <- interface { predict: (Self, X) -> Y };
+type Transformer<X, Y> <- interface {
+  fit: (Self, X) -> Self,
+  transform: (Self, X) -> Y
+};
+type Estimator<X, Y> <- interface {
+  fit: (Self, X, Y) -> Self,
+  predict: (Self, X) -> Y
+};
+```
+
+`Estimator<X, Y>` has the same `predict` method as `Predictor<X, Y>`, so an
+estimator also satisfies that predictor interface. A method returning a
+bounded type uses the interface application, for example
+`Estimator<X, Y>@E`, rather than a free generic `E`.
+
 ---
 
 ## Using an interface as a validator
@@ -242,3 +436,20 @@ unchanged.
 
 You can also write an empty interface yourself (`type Any1 <- interface {};`); it is
 accepted by the parser and does not add any method requirement.
+
+### Operators and bounds
+
+An interface bound grants only the methods it declares. Operators also require
+compatible operand types:
+
+```typr compile_fail
+let smaller <- fn(a: int, b: char): bool { a < b };
+```
+
+When a polymorphic function needs an operator, document that capability with
+an explicit interface:
+
+```typr noplayground
+type LessThan <- interface { `<`: (Self, Self) -> bool };
+let smaller <- fn(a: LessThan, b: LessThan): bool { a < b };
+```
