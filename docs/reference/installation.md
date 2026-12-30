@@ -44,10 +44,8 @@ address is the one above, then confirm.
 | Tool | Command | Systems |
 |---|---|---|
 | Homebrew | `brew install we-data-ch/typr/typr` | macOS |
-| Scoop | `scoop bucket add typr https://github.com/we-data-ch/scoop-bucket`<br />`scoop install typr` | Windows |
 
-Updates then go through the same tool (`brew upgrade typr`,
-`scoop update typr`).
+Updates then go through the same tool (`brew upgrade typr`).
 
 ## 2. Check that it works
 
