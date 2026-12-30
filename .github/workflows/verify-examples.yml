@@ -1,0 +1,108 @@
+name: Verify examples
+
+# Préavis hebdomadaire, pas garde-fou.
+#
+# La vérification *bloquante* des exemples est déjà dans deploy.yml : le job
+# `examples` y installe le compilateur de release et fait tourner
+# `npm run check:examples` sur chaque PR — y compris, depuis que
+# check-typr-blocks.mjs les collecte, les extraits de la galerie
+# (static/examples/src). Ce workflow-ci ne réimprime pas cette porte : il
+# veille entre les PR. Chaque lundi, il revalide le manifeste contre une
+# release qui a pu bouger, et compare `manifest.typr_version` à la version du
+# CLI (avertissement, pas échec — spec W6).
+#
+# Un échec ouvre une issue (ou alimente l'issue ouverte existante) : il ne
+# bloque personne, mais il ne disparaît pas des radars non plus.
+
+on:
+  schedule:
+    - cron: '33 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: verify-examples
+  cancel-in-progress: false
+
+jobs:
+  verify-examples:
+    name: Validate manifest and check gallery examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # Les scripts appelés ci-dessous (validate-manifest.mjs,
+      # check-typr-blocks.mjs) n'importent que des modules intégrés de Node :
+      # pas de `npm ci`, le job tient en quelques secondes.
+      #
+      # Recette identique à deploy.yml : l'oracle est la *release*, pas
+      # develop — c'est la version que le lecteur a réellement installée.
+      - name: Install the released TypR compiler
+        run: |
+          set -euo pipefail
+          LATEST=$(curl -sSfL https://api.github.com/repos/we-data-ch/typr/releases/latest)
+          TAG=$(printf '%s' "$LATEST" | grep '"tag_name"' | head -1 | cut -d'"' -f4)
+          [ -n "$TAG" ] || { echo "::error::aucune release trouvée pour we-data-ch/typr"; exit 1; }
+          echo "Compilateur de référence : $TAG"
+          echo "TYPR_TAG=$TAG" >> "$GITHUB_ENV"
+
+          mkdir -p "$RUNNER_TEMP/typr-bin"
+          curl -sSfL \
+            "https://github.com/we-data-ch/typr/releases/download/$TAG/typr-$TAG-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/typr-bin"
+          chmod +x "$RUNNER_TEMP/typr-bin/typr"
+          echo "$RUNNER_TEMP/typr-bin" >> "$GITHUB_PATH"
+
+      - name: Validate the manifest
+        run: node scripts/validate-manifest.mjs --typr-version "${TYPR_TAG#v}"
+
+      # `--only static/examples` cible la galerie : les blocs de la doc sont
+      # déjà couverts par deploy.yml (chaque PR) et examples-develop.yml
+      # (quotidien, contre develop).
+      - name: Check every gallery example
+        run: npm run check:examples -- --only static/examples
+
+      - name: Open or update an issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'Weekly examples verification failed';
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`;
+            const body = [
+              'The weekly gallery verification failed. Details: ' + runUrl,
+              '',
+              'Re-run locally:',
+              '```',
+              'node scripts/validate-manifest.mjs',
+              'npm run check:examples -- --only static/examples',
+              '```',
+            ].join('\n');
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+            });
+            const existing = issues.data.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            }

@@ -1,0 +1,11 @@
+# --- setup: str_split_one, from the Whole Game tutorial ---
+@pub let str_split_one <- fn(x: char, pat: char): [char] {
+  let parts <- strsplit(x, pat);
+  parts[[1]] as! [char]
+};
+# ------------------------------------------------------------------
+
+# 42 is passed where a char is expected. typr check rejects this
+# call before the code ever runs; in pure R, the same bug would
+# only surface at run time, possibly hours into a pipeline.
+let r <- str_split_one(42, ",");

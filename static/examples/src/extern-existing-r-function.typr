@@ -1,0 +1,12 @@
+# Signatures add compile-time checking to R code that already exists.
+# By default, untyped R functions accept Any and return Empty.
+
+# Base R helpers, typed in place:
+@toupper: (char) -> char;
+@nchar: (char) -> int;
+
+# Package functions, via @extern (stats ships with R):
+@extern stats::sd: (x: [Any, num]) -> num;
+
+# toupper(7) is now rejected at compile time: no signature accepts (int).
+toupper("hi")

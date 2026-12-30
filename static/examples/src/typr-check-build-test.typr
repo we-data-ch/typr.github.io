@@ -1,0 +1,32 @@
+# Build and test a TypR package: the full workflow in one file.
+# `typr build` transpiles TypR/ into R/, `typr test` runs the Test blocks.
+
+@paste: (...values: Any) -> char;
+
+type Person <- list {
+  name: char,
+  age: int
+};
+
+let new_person <- fn(name: char, age: int): Person {
+  list(name = name, age = age)
+};
+
+let greet <- fn(p: Person): char {
+  paste("Hello,", p$name)
+};
+
+Test {
+  test_that("new_person creates a valid person", {
+    let p <- new_person("Alice", 25);
+    expect_equal(p$name, "Alice");
+    expect_equal(p$age, 25);
+  });
+
+  test_that("greet returns a greeting string", {
+    let p <- new_person("Bob", 30);
+    expect_equal(greet(p), "Hello, Bob");
+  })
+}
+
+print(greet(new_person("Alice", 25)));

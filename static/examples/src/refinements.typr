@@ -1,0 +1,28 @@
+# Refinement types: bounds on values and lengths, checked at compile time.
+# The compiler proves what it can; the rest gets a run-time check.
+
+type Quantity <- int & (> 0) & (< 100);
+type Rate <- num & (>= 0) & (<= 1);
+type Coordinates <- [num] & length(2);
+
+let origin: Coordinates <- [0.0, 0.0];
+let quantity: Quantity <- 42;
+let rate: Rate <- 0.95;
+
+# Narrowing by condition: the `if` proves x > 0 in the then branch.
+let sqrt_pos <- fn(x: num & (> 0)): num { x };
+let clamp <- fn(x: num): num {
+  if (x > 0) { sqrt_pos(x) } else { 0.0 }
+};
+
+# Validators: `as!` checks every field against its declared type.
+type Sale <- list {
+  product: "apple" | "pear",
+  quantity: int & (> 0),
+  discount: num | na
+};
+
+let read_sale <- fn(raw: Any): Sale { raw as! Sale };
+
+print(paste("quantity:", quantity, "rate:", rate));
+print(clamp(3.14));

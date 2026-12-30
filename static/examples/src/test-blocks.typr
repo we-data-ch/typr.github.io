@@ -1,0 +1,28 @@
+# Inline Test blocks are extracted to tests/testthat/ at build time.
+# Only expect_equal and expect_true are typed; other testthat assertions
+# are not yet available in the type system.
+
+@paste: (...values: Any) -> char;
+
+let add <- fn(a: int, b: int): int { a + b };
+
+let greet <- fn(name: char): char {
+  paste("Hello,", name)
+};
+
+Test {
+  test_that("add sums two integers", {
+    expect_equal(add(2, 3), 5);
+    expect_equal(add(-1, 1), 0);
+  });
+
+  test_that("greet returns a greeting", {
+    expect_equal(greet("World"), "Hello, World");
+  });
+
+  test_that("add is commutative", {
+    expect_true(add(3, 7) == add(7, 3));
+  })
+}
+
+print(add(2, 3));

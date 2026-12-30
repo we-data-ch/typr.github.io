@@ -75,6 +75,18 @@ jobs:
           echo "::notice title=Exemples vérifiés::oracle = compilateur TypR $TYPR_TAG"
           npm run check:examples
 
+      # Le manifeste de la galerie et les vignettes SVG sont vérifiés à
+      # chaque PR : le manifeste doit être cohérent (schéma, fichiers
+      # référencés, ensembles fermés) et les vignettes doivent être à jour
+      # par rapport aux snippets (pas de régénération silencieuse en CI).
+      - name: Validate gallery manifest
+        run: node scripts/validate-manifest.mjs --typr-version "${TYPR_TAG#v}"
+
+      - name: Check gallery thumbnail freshness
+        run: |
+          npm ci --ignore-scripts
+          node scripts/gen-gallery-images.mjs --check
+
       # Le manifeste de syntaxe n'existe pas comme fichier dans le dépôt du
       # compilateur — il n'est que la sortie de `typr syntax --json`. On ne peut
       # donc pas le récupérer par `raw.githubusercontent.com` comme la
