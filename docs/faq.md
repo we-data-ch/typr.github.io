@@ -60,7 +60,7 @@ One important nuance: TypR is **not** a strict superset of R. It is a dialect of
 
 No. The transpiler ships as a single binary. The compiled result has **no dependency on Rust whatsoever**—Rust is only the language the transpiler is written in.
 
-You can work from the command line (`typr build`), in a compatible IDE, or in RStudio via the [`typr_runner`](https://www.youtube.com/watch?v=GMo20g__nOc) package. An LSP and a formatter are in development.
+You can work from the command line (`typr build`), in a compatible IDE, or in RStudio/Positron via the [`typr.runner`](https://github.com/we-data-ch/typr_runner) package. The language server (`typr lsp`) is shipped and powers the VS Code, RStudio/Positron, and Vim/Neovim integrations; a formatter is still in development.
 
 ### 7. Is TypR just R with Rust syntax?
 
@@ -74,22 +74,21 @@ On top of that, TypR takes inspiration from [Scala](https://www.scala-lang.org/)
 
 ### 8. How do I install it?
 
-1. Install a recent version of R.
-2. Get the `typr` compiler:
-   - **Binaries:** Windows, macOS, or Linux from the [Releases page](https://github.com/we-data-ch/typr/releases/)
-   - **Docker:** `docker pull fabricehategekimana/typr:latest`
-   - **Cargo:** if you already have Rust installed, `cargo install typr`
-3. Verify with `typr --version`.
-4. Install an IDE if you do not have one:
-   - [RStudio](https://docs.posit.co/ide/user/#rstudio-ide-oss-downloads)
-   - [Positron](https://positron.posit.co/download)
-   - [VS Code](https://code.visualstudio.com/download)
-   - [Neovim](https://neovim.io/doc/install/)
-5. Add the TypR helper:
+1. Get the `typr` compiler with one command:
+   - **Linux / macOS:** `curl -fsSL https://we-data-ch.github.io/typr.github.io/install/install.sh | sh`
+   - **Windows (PowerShell):** `irm https://we-data-ch.github.io/typr.github.io/install/install.ps1 | iex`
+   - Other channels: Homebrew (`brew install we-data-ch/typr/typr`), binaries from the [Releases page](https://github.com/we-data-ch/typr/releases/), `docker pull fabricehategekimana/typr:latest`, or `cargo install typr` if you already have Rust.
+2. Verify with `typr --version`.
+3. Install R if you do not have it yet: `typr setup-r` installs the latest release in your home directory via [rig](https://rig.r-lib.org/), with no administrator rights. (R can also be installed by hand.)
+4. Install an editor if you do not have one: [RStudio](https://docs.posit.co/ide/user/#rstudio-ide-oss-downloads), [Positron](https://positron.posit.co/download), [VS Code](https://code.visualstudio.com/download), or [Neovim](https://neovim.io/doc/install/).
+5. Add the TypR integration:
    - **RStudio / Positron:** install the `typr.runner` package from [we-data-ch/typr_runner](https://github.com/we-data-ch/typr_runner) (`devtools::install_github("we-data-ch/typr_runner")`)
-   - **VS Code / Positron:** search "TypR" in the Marketplace
+   - **VS Code / Positron:** search "TypR" in the Marketplace (Open VSX for Positron)
+   - **Vim / Neovim:** the `typr-vim-*.tar.gz` plugin from the latest release or a plugin manager
 
-For more details, see the [installation guide](reference/installation.md).
+R dependencies of a TypR project are managed by [uvr](https://github.com/nbafrank/uvr), which `typr new`/`typr use` call for you; see [Manage R dependencies](howto/manage-r-dependencies.md). Once installed, keep `typr` up to date with `typr upgrade`.
+
+For more details, see the [installation guide](reference/installation.md) and [editor setup](reference/editor-setup.md).
 
 ### 9. What does TypR code look like?
 
@@ -146,8 +145,8 @@ The compiler also performs **type inference**, filling in types from literals, e
 - **Empty:** `Empty` for functions that return nothing
 - **Any:** `Any` as the escape hatch
 - **Composite types:**
-  - Vectors — `Vector[3, int]` or `c(...)`
-  - Arrays — `[3, int]`, written `[1, 2, 3]`
+  - Native R vectors — `Vec[3, int]` or `c(...)` (which infers `Vec[3, int]`)
+  - Arrays — `[3, int]` (also spelled `Array[3, int]`), written `[1, 2, 3]`
   - Lists — `list { field: T, ... }`
   - Function types — `(T1, T2) -> T3`
 
@@ -207,7 +206,7 @@ That function accepts every value—including data frames—with an integer `age
 
 ### 16. Can I add TypR to an existing R package without rewriting everything?
 
-Yes. Just add a `TypR/` directory to a normal R package. It contains `.ty` files and a mandatory `main.ty` entry point. Run `typr build` and TypR generates plain R code into `R/` (typically helper files like `a_std.R`, `b_generic_functions.R`, `c_types.R`, plus `d_main.R` as the entry point). To `devtools`, `testthat`, `pkgdown`, and CRAN, it is just a regular package. `devtools::install()` and `library()` work unchanged.
+Yes. Just add a `TypR/` directory to a normal R package. It contains `.ty` files and a mandatory `main.ty` entry point. Run `typr build` and TypR generates plain R code into `R/` (`std.R`, `generic_functions.R`, `types.R`, `typr_registry.R`, and `main.R` as the transpiled entry point). To `devtools`, `testthat`, `pkgdown`, and CRAN, it is just a regular package. `devtools::install()` and `library()` work unchanged.
 
 Migration is gradual: file by file, function by function. Best practice is one file per type, wired together via the `mod` keyword (`mod person;` finds, checks, and transpiles `person.ty`). Be careful: if a `.ty` file would transpile to an `.R` file of the same name, it will overwrite it. Agree on a naming convention to avoid collisions.
 
@@ -234,13 +233,13 @@ toupper("Hi");   # fully type-checked
 # toupper(7);    # compile-time error
 ```
 
-This works for base R (`paste`, `cat`, `toupper`, …), functions from external packages, and even **Rcpp** packages whose functions you call with type signatures you write yourself. See the [functions reference](reference/functions.md) for more.
+This works for base R (`paste`, `cat`, `toupper`, …), functions from external packages, and even **Rcpp** packages whose functions you call with type signatures you write yourself. You can also reuse community-maintained signatures instead of writing them all: `typr types add` / `typr use` resolve an external type definition from the [registry](https://github.com/we-data-ch/registry) and pin it in `typr.lock`, `typr search` surveys what is available, and `typr gen-types` generates a first `.ty` definition from an installed package's exports (with `Any` parameters and returns). See the [functions reference](reference/functions.md) for annotations.
 
 ### 19. What does a compiled package contain?
 
 Currently, the transpiler emits **standard S3-based R**. Transpiling to S7 is under discussion, but S7 may not be rich enough to sustain TypR's type system. Either way, downstream users never need TypR installed to consume your package.
 
-TypR can also target other languages: **JavaScript and WebAssembly** are transpilation targets in addition to R. A related feature, **JS Blocks**, type-checks JavaScript strings meant for D3/Plotly/Shiny front-ends. See [TypR for the frontend?](/blog/r-js) for details.
+TypR's default and primary target is **R**. A second target, **Rust**, is available: `typr check --target rust` checks that your code is portable, and `typr build --target rust` emits a Cargo project that can be packaged as a native binary, a library, a `wasm32` module (`--platform wasm`), or an extendr R extension (`--platform extendr`). WebAssembly is therefore a packaging of the Rust target, not a separate transpilation target; the **JS** target is dormant. Separately, **JS Blocks** (`JS { ... }`) type-check TypR-style code that compiles to a JavaScript string meant for D3/Plotly/Shiny front-ends. See [TypR for the frontend?](/blog/r-js) for details.
 
 ---
 
@@ -338,7 +337,7 @@ points |> sum();   # uses your type's +
 
 However, with `reduce`, the type system currently cannot infer which operator instance you mean, so you must write `` points |> reduce(`+`<Point>) ``.
 
-TypR arrays are backed by a custom S3 object (`typed_vec`), which means **native R vectors and data frames remain faster** for raw numeric work. Bridges to native types and field accessors are planned but not yet shipped. See [Vectorization by design](/blog/vectorization-by-design).
+TypR arrays are backed by a custom S3 object (`typed_vec`), which means **native R vectors and data frames remain faster** for raw numeric work. Native R vectors (`Vec[T]`, `c(...)`), typed data frames (`df[N]{...}`), and native intrinsics such as `split` are already supported; dedicated field accessors for `typed_vec` are planned but not yet shipped. See [Vectorization by design](/blog/vectorization-by-design).
 
 ### 23. What other type-system features exist?
 
@@ -371,14 +370,14 @@ R7 and S4 solve the class definition problem, but neither offers **static analys
 
 ### 25. Can R's metaprogramming do runtime type checking already?
 
-Yes. Several projects have built runtime validation for R, such as infix operators using active bindings. For data analysis, a lighter approach is genuinely better, and adopting TypR there would be a burden at best. TypR's justification is being a **framework**: a real type system, a project manager, an LSP (in development), and a future formatter.
+Yes. Several projects have built runtime validation for R, such as infix operators using active bindings. For data analysis, a lighter approach is genuinely better, and adopting TypR there would be a burden at best. TypR's justification is being a **framework**: a real type system, a project manager, a shipped LSP, and a formatter to come.
 
 ### 26. How does TypR compare to vapour?
 
 **vapour** is another type-system project for R. TypR's differentiators include:
 
 - typing for multidimensional arrays and tensors
-- multi-target transpilation (R, JavaScript, WebAssembly)
+- multi-target transpilation (R and Rust, including `wasm32` packaging)
 - type embedding
 - row polymorphism
 - uniform function call syntax

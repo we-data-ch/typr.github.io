@@ -144,6 +144,7 @@
         "@pub",
         "@testable",
         "@extern",
+        "@target",
         "@importFrom"
       ],
       "note": "Visibility/interop annotations (RFC-TR-032). Ahead of the `@T` interface sigil and of any bare-`@` rule, both of which would eat their `@`."
@@ -232,15 +233,20 @@
       "kind": "words",
       "lexemes": [
         "int",
+        "integer",
         "num",
+        "numeric",
         "char",
+        "character",
         "bool",
+        "boolean",
         "logic",
+        "logical",
         "Any",
         "Empty",
         "Self"
       ],
-      "note": "`logic` is the accepted alias of `bool` (`parsing/types.rs::boolean_type`)."
+      "note": "The R names `integer`, `numeric`, `character`, `logical` (plus `logic` and `boolean`) are synonyms of the short forms (`parsing/types.rs`)."
     },
     {
       "name": "types.builtin",
@@ -253,12 +259,20 @@
         "Record",
         "UnknownFunction",
         "dataframe",
-        "data.frame",
-        "data__frame",
+        "data_frame",
         "list",
         "tuple"
       ],
       "note": "No `Option`/`Result`/`List`/`Matrix`: TypR has none of them. These are the names usable bare in a type position; the ones that only exist in front of a delimiter are in `types.constructor` and `keywords.block`."
+    },
+    {
+      "name": "types.modifier",
+      "scope": "storage.modifier.typr",
+      "kind": "words",
+      "lexemes": [
+        "exact"
+      ],
+      "note": "Prefix of a record or data-frame type (`exact list{a: int}`): a closed record (`parsing/types.rs::exact_type`, rfcs/0035-record-bound-generics.md)."
     },
     {
       "name": "types.refinement",
@@ -496,7 +510,7 @@
       "kind": "match",
       "pattern": "\\b[a-z_][A-Za-z0-9_]*\\b",
       "vim": "<[a-z_][A-Za-z0-9_]*>",
-      "note": "An identifier starts lowercase-or-underscore and continues in `[A-Za-z0-9_]` — no inner dots, unlike R (`parsing/elements.rs::starting_char`/`body_char`): `__` stands for `.` (`as__character` → `as.character`). A *leading* dot is the hidden-name rule above. `data.frame` is a single dedicated tag."
+      "note": "An identifier starts lowercase-or-underscore and continues in `[A-Za-z0-9_]` — no inner dots, unlike R (`parsing/elements.rs::starting_char`/`body_char`): `__` stands for `.` (`as__character` → `as.character`). A *leading* dot is the hidden-name rule above. `data_frame` is a single dedicated tag."
     },
     {
       "name": "punctuation.terminator",

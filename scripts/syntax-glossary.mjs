@@ -49,6 +49,7 @@ export const LEXEMES = {
   '@pub': { gloss: 'Makes a module member visible outside its `module`.' },
   '@testable': { gloss: 'Exposes a private member as `M$.test_<name>` under `typr build --test` only.' },
   '@extern': { gloss: 'Declares an R function that already exists: `@extern stats::sd: (x: [Any, num]) -> num;`.' },
+  '@target': { gloss: 'Selects the compilation target for the annotated declaration or module.' },
   '@importFrom': { gloss: 'Hoists a roxygen2 `@importFrom`: `@importFrom dplyr filter select;`.' },
 
   // --- mots-clés de contrôle -------------------------------------------------
@@ -104,10 +105,15 @@ export const LEXEMES = {
 
   // --- types primitifs -------------------------------------------------------
   int: { gloss: 'Integer.' },
+  integer: { gloss: 'R spelling of `int`.' },
   num: { gloss: 'Floating-point number.' },
+  numeric: { gloss: 'R spelling of `num`.' },
   char: { gloss: 'Character string.' },
+  character: { gloss: 'R spelling of `char`.' },
   bool: { gloss: 'Boolean.' },
+  boolean: { gloss: 'R spelling of `bool`.' },
   logic: { gloss: 'Accepted alias of `bool`.' },
+  logical: { gloss: 'R spelling of `bool`.' },
   Any: { gloss: 'Top type — every value satisfies it.' },
   Empty: { gloss: 'Bottom type — no value satisfies it. The return type of a side-effect-only function.' },
   Self: { gloss: 'Inside an `interface`, the type that implements it.' },
@@ -121,8 +127,8 @@ export const LEXEMES = {
   length: { form: 'length(n)', gloss: 'Refinement, only in a type: `[int] & length(5)` is a vector of exactly 5 elements. Also takes a range: `length(> 0)`. Glued to `(<digit>` or `(<comparison>` — `length(x)` stays R\'s function.' },
   dataframe: { form: 'dataframe[...]{...}', gloss: 'Data frame with typed columns: `dataframe[#N]{ name: char }`.' },
   df: { form: 'df[...]{...}', gloss: 'Short spelling of `dataframe`.' },
-  'data.frame': { gloss: "R's own data-frame name, accepted as a type." },
-  data__frame: { gloss: 'The `__` spelling of `data.frame` — `__` becomes `.` in the emitted R.' },
+  data_frame: { gloss: 'R-style spelling of `dataframe`.' },
+  exact: { gloss: 'Closed record or data-frame type: `exact list { a: int }` admits no extra fields.' },
   list: { form: 'list { ... }', gloss: 'Record literal type: `list { x: int, y: int }`.' },
   tuple: { form: 'tuple { ... }', gloss: 'Tuple literal type: `tuple { int, char }`.' },
 
@@ -185,6 +191,7 @@ export const RULES = {
   'types.sigil-generic': null, // rendu depuis `manifest.sigils`
   'types.generic': null,
   'types.alias': null,
+  'types.modifier': null,
   'operators.type-union': {
     section: 'operators',
     form: '|',

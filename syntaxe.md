@@ -297,6 +297,25 @@ type de retour déclarés.
 `\(` → lambda, `\identifiant(` → application partielle. `PartialApp` se désucre en
 `Lang::Function` pendant le typage — il n'atteint jamais la transpilation.
 
+#### Dispatch forcé (turbofish) `f<Type>(...)`
+
+Une fonction surchargée sur un type personnalisé compile en méthode S3 : `f` sur un `Point`
+devient `f.Point` dans le R généré. Quand le compilateur déduit le type du premier argument, il
+choisit automatiquement la bonne implémentation. Quand ce n'est pas possible (type `Any`, contexte
+générique, opérateur passé comme valeur de première classe), on peut forcer le choix avec un
+suffixe de type entre chevrons :
+
+```typr noplayground
+# `+` est surchargé pour Point et pour int
+# passé comme valeur à reduce(), l'inférence ne peut pas trancher
+reduce(points, `+`<Point>);    # R émis : reduce(points, `+.Point`)
+```
+
+Le compilateur vérifie à la compilation qu'une implémentation de `f` pour `Type` existe
+(`NoDispatchImplementation` si ce n'est pas le cas). La notation est `f<Type>(args...)` ou
+`` `op`<Type> `` pour un opérateur cité — le `Type` entre chevrons devient le suffixe `.ClassName`
+dans le R émis.
+
 ---
 
 ## 6 · Records & constructeurs

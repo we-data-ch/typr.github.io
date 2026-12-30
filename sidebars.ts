@@ -44,6 +44,7 @@ const sidebars: SidebarsConfig = {
         'reference/refinements',
         'reference/schema',
         'reference/functions',
+        'reference/higher-order-functions',
         'reference/records',
         'reference/unions-patterns',
         'reference/operators',

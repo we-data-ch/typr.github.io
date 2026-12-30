@@ -84,7 +84,7 @@ has the required shape satisfies the interface:
 interface { view: (Self) -> char };
 type Drawable <- @I;
 
-fn render <- function(d: Drawable): char { ... };
+let render <- fn(d: Drawable): char { ... };
 ```
 
 No inheritance declaration, no base class to inherit from, no `setClass`. This mirrors how data
@@ -116,6 +116,32 @@ Even the exotic corners of the system serve the same goal. A phantom parameter l
 `Factor<Diet>` from `Factor<Treatment>` at compile time while sharing one runtime
 representation. The type system earns its keep by tracking distinctions that *matter to the
 caller* but are invisible at runtime.
+
+## Forcing dispatch when inference cannot decide
+
+TypR functions overloaded on a custom type compile to S3 methods. When a call is overloaded and
+the type of the first argument is known, the compiler picks the right implementation
+automatically and emits the correct `function.ClassName(...)` call in R.
+
+Sometimes inference cannot settle on one implementation — the argument type is `Any`, or the
+overloaded operator is used in a context where no concrete type is in scope. For those cases
+TypR lets you name the implementation explicitly with a type annotation on the call:
+
+```typr noplayground
+# `+` has two implementations: one for Point, one for int
+# In a generic context inference may not resolve which one to use.
+# The annotation forces the Point implementation:
+reduce(points, `+`<Point>);
+```
+
+The syntax is `function<Type>(args...)`. The compiler checks at compile time that an
+implementation of `function` for `Type` actually exists — calling `greet<Voiture>` when only
+`greet` for `Personne` is defined is a compile error (`NoDispatchImplementation`), not a runtime
+surprise. In the generated R, the annotation becomes the S3 suffix: `+<Point>` transpiles to
+`` `+.Point` ``.
+
+This is deliberate rather than a workaround: the same mechanism that drives automatic dispatch
+is exposed as an explicit knob when you need it.
 
 ## What this buys package developers
 

@@ -90,7 +90,12 @@ In TypR, you declare a name with `let` and assign it with `<-`, like in R. A
 type annotation, written `name: type`, tells the compiler what the value should be:
 
 ```typr
+# With type annotation
 let message: char <- "Hello, TypR!";
+print(message);
+
+# Without type annotation
+let message <- "Hello, TypR!";
 print(message);
 ```
 
@@ -110,6 +115,15 @@ let add <- fn(a: int, b: int): int {
 };
 
 print(add(5, 3));
+```
+
+```typr
+let add <- fn(a: int, b: int): int {
+  a + b
+};
+
+# Type error catched
+print(add(TRUE, "hello"));
 ```
 
 You did not have to annotate `add` itself: the compiler infers it. You only

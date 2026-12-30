@@ -81,6 +81,7 @@ const PAGES = [
         rules: ['types.builtin', 'types.builtin-indexed'],
         column: 'Type',
       },
+      { heading: 'Type modifiers', rules: ['types.modifier'], column: 'Modifier' },
       { heading: 'Built-in constructors', rules: ['types.constructor'], column: 'Form' },
       { heading: 'Type refinements', rules: ['types.refinement'], column: 'Form' },
       { heading: 'Kind sigils', kind: 'sigils' },
