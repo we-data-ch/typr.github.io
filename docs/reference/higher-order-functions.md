@@ -31,7 +31,7 @@ type Mapper<T, U> <- (T) -> U;              # generic function type
 Use a function type as a parameter type, a return type, a record field, an array
 element, or a type alias:
 
-```typr
+```typr noplayground
 type Predicate <- (int, char) -> bool;
 type Mapper<T, U> <- (T) -> U;
 
@@ -211,7 +211,7 @@ print(map([1, 2, 3], h$inc));  # [1] 2 3 4
 
 ### Arrays
 
-```typr
+```typr noplayground
 type IntFn <- (int) -> int;
 
 let funcs: [#N, IntFn] <- [
@@ -411,7 +411,7 @@ print(compose(dbl, inc, 5));  # 12
 
 A generic function type can be named:
 
-```typr
+```typr noplayground
 type Mapper<T, U> <- (T) -> U;
 
 let apply_mapper <- fn(m: Mapper<T, U>, x: T): U { m(x) };
@@ -555,13 +555,14 @@ callback directly or write the loop in the wrapper.
 - **Lambdas have no annotations.** `\(x: int) ...` is a syntax error; use
   `fn(x: int): int ...` when annotations are needed. A lambda bound with an
   explicit function type does not infer from that type; use `fn` in that case.
-- **No function equality.** Functions do not define `==`; comparing two function
-  values is a type error.
+- **Function equality.** As of 0.7.2, `==` on two function values compiles
+  (it compares R closures). The result is always `FALSE` for distinct
+  closures, so it is rarely useful.
 
-  ```typr compile_fail
+  ```typr
   let f <- fn(x: int): int { x + 1 };
   let g <- fn(x: int): int { x + 1 };
-  print(f == g);
+  print(f == g);   # FALSE
   ```
 - **No positional partial application.** Use named arguments: `\add(a = 5)`,
   not `\add(5)`.

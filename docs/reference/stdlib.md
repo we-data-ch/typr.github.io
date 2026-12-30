@@ -99,15 +99,15 @@ Use `a + b`, `a - b`, `a * b` and `a / b` directly. In particular,
 returns a `[char]` vector. Both prefix and method (UFCS) syntax work:
 
 ```typr
-let parts: [char] = "Jean;Marie".split(";");
-let same: [char] = split("Jean;Marie", ";");
+let parts <- "Jean;Marie".split(";") as! [char];
+let same <- split("Jean;Marie", ";") as! [char];
 print(parts);
 ```
 
 The separator is always **literal**, never a regular expression:
 
 ```typr
-let parts: [char] = "a.b.c".split(".");
+let parts <- "a.b.c".split(".") as! [char];
 print(parts);   # "a" "b" "c"
 ```
 
