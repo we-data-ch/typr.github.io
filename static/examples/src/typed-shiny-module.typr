@@ -1,0 +1,31 @@
+# Type a Shiny module: typed boundary, untyped reactive glue.
+# The `R {}` block holds NSE-heavy Shiny code; typed functions
+# carry the business logic with checked signatures.
+
+type User <- list { id: int, name: char, active: bool };
+
+opaque Reactive<T> <- Any;
+
+let active_only <- fn(members: [Any, User]): [Any, User] {
+  members.filter(\(u) u$active)
+};
+
+let user_module_ui <- fn(id: char): Foreign<Any> {
+  R {
+    ns <- shiny::NS(id)
+    shiny::tagList(
+      shiny::textInput(ns("name"), "Name"),
+      shiny::actionButton(ns("submit"), "Add")
+    )
+  }
+};
+
+let user_module_server <- fn(id: char): Reactive<[Any, User]> {
+  R {
+    shiny::moduleServer(id, function(input, output, session) {
+      shiny::reactive({
+        list(list(id = 1L, name = input$name, active = TRUE))
+      })
+    })
+  }
+};

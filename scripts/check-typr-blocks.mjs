@@ -56,6 +56,23 @@ const SNIPPETS_DIR = 'src/homepage/snippets';
 const SNIPPETS_EXTENSION = '.ty';
 const BROKEN_SUFFIX = '-broken';
 
+/**
+ * Les exemples publics de la galerie (static/examples/src/*.typr), servis au
+ * playground par fetch et présentés sur /gallery. Même oracle que la doc :
+ * la galerie affirme que chaque exemple est vérifié par machine, un exemple
+ * faux y coûte plus cher qu'ailleurs. Deux champs du manifeste changent le
+ * sens ou la portée de la vérification :
+ *
+ *   - `expected_failure: true` inverse l'oracle (comme `compile_fail`) :
+ *     l'exemple ne vaut que tant que le compilateur le rejette ;
+ *   - `verified: false` met l'extrait en quarantaine : la carte est cachée
+ *     mais le fichier reste servi — il ne peut donc plus faire échouer la
+ *     doc pendant qu'on le corrige (le validate-manifest continue de
+ *     l'exiger complet).
+ */
+const EXAMPLES_MANIFEST = 'static/examples/manifest.json';
+const EXAMPLES_SRC = 'static/examples/src';
+
 const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
 const RED = IN_CI || process.stdout.isTTY ? '\u001b[31m' : '';
 const GREEN = IN_CI || process.stdout.isTTY ? '\u001b[32m' : '';
@@ -207,6 +224,41 @@ function collectSnippets() {
     }));
 }
 
+/**
+ * Les exemples de la galerie, présentés comme des blocs pour la même raison
+ * que les extraits de la page d'accueil : une seule sorte d'objet en
+ * aval. `fenceLine` vaut 1, le fichier *est* le bloc ; le manifeste décide
+ * du sens de l'oracle et de la quarantaine.
+ */
+function collectExampleSnippets() {
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(path.join(ROOT, EXAMPLES_MANIFEST), 'utf8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return []; // la galerie n'existe pas encore : rien à vérifier
+    fail(`manifeste de la galerie illisible (${e.message}) — voir scripts/validate-manifest.mjs`);
+  }
+  const blocks = [];
+  for (const entry of manifest) {
+    const file = path.join(EXAMPLES_SRC, `${entry.id}.typr`);
+    const abs = path.join(ROOT, file);
+    if (!fs.existsSync(abs)) {
+      fail(`l'exemple « ${entry.id} » n'a pas son fichier ${file}`);
+    }
+    blocks.push({
+      file,
+      fenceLine: 1,
+      firstCodeLine: 1,
+      meta: [],
+      origin: 'example',
+      compileFail: entry.expected_failure === true,
+      skipped: entry.verified === false,
+      code: fs.readFileSync(abs, 'utf8'),
+    });
+  }
+  return blocks;
+}
+
 /** Tous les blocs ```typr du site, vérifiables ou non (`skipped`). */
 function collectBlocks(only) {
   const blocks = [];
@@ -214,7 +266,13 @@ function collectBlocks(only) {
     for (const file of walk(path.join(ROOT, source))) blocks.push(...extractBlocks(file));
   }
   blocks.push(...collectSnippets());
-  return only ? blocks.filter((b) => b.file.includes(only)) : blocks;
+  blocks.push(...collectExampleSnippets());
+  // `path.join` produit des séparateurs natifs (antislash sous Windows) : le
+  // filtre `--only` s'écrit avec des « / », on normalise donc les deux côtés
+  // — sinon `--only static/examples` ne matche rien hors de Linux.
+  if (!only) return blocks;
+  const needle = only.replaceAll(path.sep, '/');
+  return blocks.filter((b) => b.file.replaceAll('\\', '/').includes(needle));
 }
 
 // --- vérification ------------------------------------------------------------
@@ -295,7 +353,7 @@ function report(blocks, failures) {
   const tally =
     expectedFail === 0
       ? `${blocks.length} bloc(s)`
-      : `${blocks.length - expectedFail} bloc(s) + ${expectedFail} contre-exemple(s) \`compile_fail\``;
+      : `${blocks.length - expectedFail} bloc(s) + ${expectedFail} contre-exemple(s) (\`compile_fail\` / \`expected_failure\`)`;
 
   if (failures.length === 0) {
     out.write(`${GREEN}✓${RESET} ${tally} \`\`\`typr : chacun se comporte comme annoncé.\n`);
@@ -303,11 +361,12 @@ function report(blocks, failures) {
   }
 
   for (const { block, output } of failures) {
+    const kw = block.origin === 'example' ? 'expected_failure' : 'compile_fail';
     if (block.compileFail) {
       // Pas de diagnostic à montrer : le problème, c'est justement qu'il n'y en
       // a plus.
       out.write(
-        `\n${RED}✗${RESET} ${block.file}:${block.fenceLine} — marqué \`compile_fail\`, mais le bloc compile\n`,
+        `\n${RED}✗${RESET} ${block.file}:${block.fenceLine} — marqué \`${kw}\`, mais le bloc compile\n`,
       );
       out.write(
         `${DIM}    Le langage a changé sous ce contre-exemple : soit il n'illustre plus rien\n` +
@@ -322,9 +381,9 @@ function report(blocks, failures) {
     }
 
     if (IN_CI) {
-      const title = block.compileFail ? 'compile_fail qui compile' : 'Bloc typr invalide';
+      const title = block.compileFail ? `${kw} qui compile` : 'Bloc typr invalide';
       const message = block.compileFail
-        ? "Ce bloc est marqué compile_fail mais le compilateur l'accepte."
+        ? `Cet extrait est marqué ${kw} mais le compilateur l'accepte.`
         : output.replaceAll('\n', '%0A');
       out.write(`::error file=${block.file},line=${block.fenceLine},title=${title}::${message}\n`);
     }

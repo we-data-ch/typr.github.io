@@ -1,0 +1,9 @@
+# Split a single string into pieces (from the Whole Game tutorial).
+# The signature guarantees, at compile time, that one string goes in
+# and a character vector comes out.
+@pub let str_split_one <- fn(x: char, pat: char): [char] {
+  let parts <- strsplit(x, pat);
+  parts[[1]] as! [char]
+};
+
+str_split_one("alfa,bravo,charlie", ",")

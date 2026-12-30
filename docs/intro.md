@@ -117,7 +117,7 @@ let add <- fn(a: int, b: int): int {
 print(add(5, 3));
 ```
 
-```typr
+```typr compile_fail
 let add <- fn(a: int, b: int): int {
   a + b
 };

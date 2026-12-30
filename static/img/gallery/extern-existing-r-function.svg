@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400" role="img" aria-label="Type existing R functions">
+<rect width="600" height="400" rx="12" fill="#24292e"/>
+<rect x="0.5" y="0.5" width="599" height="399" rx="12" fill="none" stroke="#30363d"/>
+<rect x="1" y="1" width="598" height="42" rx="11" fill="#161b22"/>
+<text x="20" y="28" font-family="system-ui, sans-serif" font-size="15" font-weight="600" fill="#e1e4e8">Type existing R functions</text>
+<text x="580" y="28" text-anchor="end" font-family="system-ui, sans-serif" font-size="11" fill="#8b949e">coming-from-r</text>
+<rect x="1" y="43" width="598" height="1" fill="#30363d"/>
+<text x="20" y="64.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#6A737D"># Signatures add compile-time checking to R code that already exis</tspan><tspan fill="#8b949e"> …</tspan></text>
+<text x="20" y="84.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#6A737D"># By default, untyped R functions accept Any and return Empty.</tspan></text>
+<text x="20" y="124.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#6A737D"># Base R helpers, typed in place:</tspan></text>
+<text x="20" y="144.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#E1E4E8">@</tspan><tspan fill="#FFAB70">toupper</tspan><tspan fill="#E1E4E8">: (</tspan><tspan fill="#79B8FF">char</tspan><tspan fill="#E1E4E8">) </tspan><tspan fill="#F97583">-&gt;</tspan><tspan fill="#E1E4E8"> </tspan><tspan fill="#79B8FF">char</tspan><tspan fill="#E1E4E8">;</tspan></text>
+<text x="20" y="164.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#E1E4E8">@</tspan><tspan fill="#FFAB70">nchar</tspan><tspan fill="#E1E4E8">: (</tspan><tspan fill="#79B8FF">char</tspan><tspan fill="#E1E4E8">) </tspan><tspan fill="#F97583">-&gt;</tspan><tspan fill="#E1E4E8"> </tspan><tspan fill="#79B8FF">int</tspan><tspan fill="#E1E4E8">;</tspan></text>
+<text x="20" y="204.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#6A737D"># Package functions, via @extern (stats ships with R):</tspan></text>
+<text x="20" y="224.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#F97583">@extern</tspan><tspan fill="#E1E4E8"> stats</tspan><tspan fill="#F97583">::</tspan><tspan fill="#FFAB70">sd</tspan><tspan fill="#E1E4E8">: (</tspan><tspan fill="#FFAB70">x</tspan><tspan fill="#E1E4E8">: [</tspan><tspan fill="#79B8FF">Any</tspan><tspan fill="#E1E4E8">, </tspan><tspan fill="#79B8FF">num</tspan><tspan fill="#E1E4E8">]) </tspan><tspan fill="#F97583">-&gt;</tspan><tspan fill="#E1E4E8"> </tspan><tspan fill="#79B8FF">num</tspan><tspan fill="#E1E4E8">;</tspan></text>
+<text x="20" y="264.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#6A737D"># toupper(7) is now rejected at compile time: no signature accepts</tspan><tspan fill="#8b949e"> …</tspan></text>
+<text x="20" y="284.0" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14.0"><tspan fill="#B392F0">toupper</tspan><tspan fill="#E1E4E8">(</tspan><tspan fill="#9ECBFF">&quot;hi&quot;</tspan><tspan fill="#E1E4E8">)</tspan></text>
+<rect x="1" y="332" width="598" height="67" fill="#161b22"/>
+<rect x="1" y="332" width="598" height="1" fill="#30363d"/>
+<text x="20" y="354" font-family="system-ui, sans-serif" font-size="10" letter-spacing="1.5" fill="#8b949e">OUTPUT</text>
+<text x="20" y="374" xml:space="preserve" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="12" fill="#e1e4e8">[1] &quot;HI&quot;</text>
+</svg>

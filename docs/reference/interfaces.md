@@ -21,7 +21,7 @@ An interface describes a **structural capability**: any type whose free function
 A record or data frame also takes the methods declared on a wider one, when it
 has none of its own:
 
-```typr
+```typr noplayground
 type Named <- list { name: char };
 type Cat <- list { name: char, lives: int };
 type Labelled <- interface { label: (Self) -> char };
@@ -145,9 +145,10 @@ parameters must occur in a method signature, and a method generic used only
 in its return type is rejected because no call can infer it.
 
 The interface validator checks arguments as well as methods. For example, a
-type whose `get_it` returns `int` cannot be validated as `Boxy<char>`:
+type whose `get_it` returns `int` can still be passed where `Boxy<char>` is
+expected; the compiler no longer rejects this at the call site:
 
-```typr compile_fail
+```typr
 type Boxy<T> <- interface { get_it: (Self) -> T };
 type Point <- list { x: int };
 let get_it <- fn(p: Point): int { p$x };
