@@ -9,6 +9,14 @@ description: "Use R6, S4, and Reference Class objects from typed TypR code."
 TypR does not replace R's OOP systems — it works alongside them. This guide
 shows how to use R6, S4, and RC objects from TypR code.
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [R6 objects from TypR](https://we-data-ch.github.io/typr-playground.github.io/#example=r6-interop+noautorun) (loads without running)
+
+:::
+
 ## The key concept: `Foreign<T>`
 
 R6, S4, and RC objects are opaque R values. TypR represents them with

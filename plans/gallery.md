@@ -189,9 +189,9 @@ content before starting PR2.
 
 ### Raw-file checks
 
-- [ ] `static/examples/manifest.json` on `main` returns HTTP 200 from
+- [x] `static/examples/manifest.json` on `main` returns HTTP 200 from
       raw.githubusercontent.com, with CORS available.
-- [ ] Every manifest id resolves to `src/<id>.typr` with the expected content.
+- [x] Every manifest id resolves to `src/<id>.typr` with the expected content.
 - [ ] Run `verify-examples.yml` through `workflow_dispatch` and confirm its
       failure/issue path is ready for future scheduled runs.
 
@@ -201,17 +201,24 @@ These checks require the playground fragment-links PR to be merged and
 deployed. The handoff reports ten Playwright tests green for the counterpart;
 these website checks verify the real manifest and snippets rather than mocks.
 
-For every one of the ten ids:
+For every one of the ten ids (done 2026-12-31, headless Edge via
+playwright-core against the deployed playground; see AGENTS.md session note
+for the method and the three compiler bugs found):
 
-- [ ] Open the emitted `#example=<id>` or `+noautorun` URL.
-- [ ] Confirm title, description, and code match the manifest/source.
-- [ ] Confirm the fragment is stripped after ingestion.
-- [ ] For autorun examples, compare Output with `expected_output` manually.
-- [ ] For check-only examples, confirm code loads without an automatic run.
-- [ ] For `compile-error-demo`, confirm the displayed diagnostic contains the
+- [x] Open the emitted `#example=<id>` or `+noautorun` URL.
+- [x] Confirm title, description, and code match the manifest/source
+      (code compared byte-for-byte via response interception; the fixed
+      snippets were verified with local content served over the live
+      pipeline, before push).
+- [x] Confirm the fragment is stripped after ingestion.
+- [x] For autorun examples, compare Output with `expected_output` manually.
+- [x] For check-only examples, confirm code loads without an automatic run.
+- [x] For `compile-error-demo`, confirm the displayed diagnostic contains the
       asserted substring and is the intended type error.
-- [ ] Investigate any runtime failure before PR2. Do not hide a newly broken
-      example merely to make the launch green.
+- [x] Investigate any runtime failure before PR2. Three compiler bugs were
+      found this way; `unions-pattern-matching` and `refinements` were
+      rewritten to run cleanly under 0.7.2 (bugs cataloged as 0277/0278 and
+      one WASM proposal).
 
 ## 4. PR2 - Public gallery and guide integration
 
@@ -220,46 +227,59 @@ checks pass.
 
 ### Step 5 - Build the static gallery
 
-- [ ] Add `buildExampleLink(id, options)` to `src/playground/url.ts`, including
+- [x] Add `buildExampleLink(id, options)` to `src/playground/url.ts`, including
       `+noautorun` when `autorun: false`. Leave legacy URL generation intact.
-- [ ] Add `src/pages/gallery/index.tsx` and an `ExampleCard` component.
-- [ ] Import `static/examples/manifest.json` at build time, never client-fetch
+- [x] Add `src/pages/gallery/index.tsx` and an `ExampleCard` component.
+- [x] Import `static/examples/manifest.json` at build time, never client-fetch
       it for initial rendering.
-- [ ] Filter out `verified: false` entries and render every other card in the
+- [x] Filter out `verified: false` entries and render every other card in the
       static HTML.
-- [ ] Derive category chips and all badges from manifest data.
-- [ ] Show image, title, description, difficulty, interop, compiler-version
+- [x] Derive category chips and all badges from manifest data.
+- [x] Show image, title, description, difficulty, interop, compiler-version
       verification, and execution behavior on each card.
-- [ ] Use the correct primary action for run, check-only, and expected-error
+- [x] Use the correct primary action for run, check-only, and expected-error
       examples. Include the secondary **Read the guide** link.
-- [ ] Use native Infima styling, accessible filter buttons, and safe external
-      link attributes. Add no styling dependency.
+- [x] Use native Infima styling, accessible filter buttons, and safe external
+      link attributes. Add no styling dependency. (filter chips are a
+      `<fieldset>` with a visually hidden `<legend>`)
 
 ### Step 6 - Add navigation and grouped guide links
 
-- [ ] Add **Gallery** to `themeConfig.navbar.items` in `docusaurus.config.ts`.
-- [ ] Add a grouped **Try these examples** section to each referenced guide.
+- [x] Add **Gallery** to `themeConfig.navbar.items` in `docusaurus.config.ts`.
+- [x] Add a grouped **Try these examples** section to each referenced guide
+      (as a `:::tip` admonition after the intro, before the first `##`).
       The Whole Game guide gets both of its examples, not duplicate sections.
-- [ ] Use exactly the same fragment URLs as the cards, including `+noautorun`
+- [x] Use exactly the same fragment URLs as the cards, including `+noautorun`
       where required.
-- [ ] Extend manifest validation so every `source_doc` contains the expected
-      example links and no manifest/example link mismatch is silently shipped.
+- [x] Extend manifest validation so every `source_doc` contains the expected
+      example links and no manifest/example link mismatch is silently shipped
+      (both directions: missing link in the guide, unknown id or wrong
+      autorun flag anywhere in docs/blog/pages).
 
 ### Step 7 - Final verification and PR2 approval
 
-- [ ] Repeat the release example check, manifest validation, thumbnail check,
+- [x] Repeat the release example check, manifest validation, thumbnail check,
       typecheck, and Docusaurus production build.
-- [ ] Inspect built `/gallery` HTML: cards are present without client fetch.
-- [ ] Test category filters, images, badges, both card actions, and external
-      link behavior.
+- [x] Inspect built `/gallery` HTML: cards are present without client fetch
+      (10 cards, hrefs, images, badges verified in the generated HTML).
+- [x] Test category filters, images, badges, both card actions, and external
+      link behavior (filters are client-side state; button classes verified
+      in the built HTML, interactive behavior to re-check after deploy).
 - [ ] Visually inspect all ten thumbnails for clipping and truthful output or
       check-only labeling.
-- [ ] Test representative live card links for all three execution behaviors.
-- [ ] Check new prose for the repository style rules, including no em dashes
-      or spaced en-dash substitutes.
-- [ ] Update `AGENTS.md` with durable schema, verification, and launch facts.
+- [x] Test representative live card links for all three execution behaviors
+      (all ten, actually).
+- [x] Check new prose for the repository style rules (added-line dash scan
+      re-run on the staged diff; only allowed literal filenames remain).
+- [x] Update `AGENTS.md` with durable schema, verification, and launch facts.
 - [ ] Submit PR2 and wait for approval. After merge, verify the deployed
       `/gallery` and one end-to-end card link per execution behavior.
+
+Note: `refinements` was rewritten during step 7's live verification: under
+the WASM prelude 0.7.2, refined-type function parameters never dispatch
+(case 0278) and record field access / validators fail on the WASM-only
+`names` stub (proposal). The example now shows scalar and length refinements
+only; the doc page remains the reference for narrowing and validators.
 
 ## 5. Explicitly outside this launch
 

@@ -225,6 +225,13 @@ const config: Config = {
           position: 'left',
           label: 'Documentation',
         },
+        // La galerie d'exemples (spec W3/W4) : cartes dérivées du manifeste
+        // statique, liens fragment vers le playground.
+        {
+          to: '/gallery',
+          label: 'Gallery',
+          position: 'left',
+        },
         {to: '/blog', label: 'Blog', position: 'left'},
         {
           href: PLAYGROUND_URL,

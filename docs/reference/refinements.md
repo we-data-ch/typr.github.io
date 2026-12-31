@@ -18,6 +18,14 @@ let origin: Coordinates <- [0.0, 0.0];
 let quantity: Quantity <- 3;
 ```
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [Refinement types](https://we-data-ch.github.io/typr-playground.github.io/#example=refinements) (runs automatically)
+
+:::
+
 ## Syntax
 
 A property bears on one of two **measures**: the value of a scalar, or the length of a vector.

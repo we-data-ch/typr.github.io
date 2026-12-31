@@ -1,0 +1,13 @@
+/* Seul ajout au style natif Infima de la carte : la vignette générée
+   (600x400) doit remplir la largeur de la carte quelle que soit cette
+   largeur, et les marges par défaut du h3 resserrent le corps de la carte. */
+
+.image {
+  display: block;
+  height: auto;
+  width: 100%;
+}
+
+.body h3 {
+  margin-top: 0;
+}

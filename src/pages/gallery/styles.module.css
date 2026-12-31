@@ -1,0 +1,46 @@
+/* Grille de cartes et barre de filtres : le seul CSS de la galerie.
+   Trois colonnes sur grand écran, deux sous la largeur de contenu
+   Docusaurus, une sur téléphone. Les cartes elles-mêmes n'utilisent que
+   les classes Infima (card, badge, button). */
+
+.grid {
+  display: grid;
+  gap: var(--ifm-spacing-horizontal);
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media (max-width: 996px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chips {
+  border: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--ifm-spacing-horizontal) / 2);
+  margin: 0 0 var(--ifm-spacing-vertical);
+  min-width: 0;
+  padding: 0;
+}
+
+/* Le <legend> du groupe de filtres : annoncé par les lecteurs d'écran,
+   invisible à l'écran. */
+.srOnly {
+  border: 0;
+  clip: rect(0 0 0 0);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}

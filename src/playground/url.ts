@@ -77,3 +77,37 @@ export function buildPlaygroundUrl(
 
   return url.toString();
 }
+
+export interface ExampleLinkOptions {
+  /** `false` charge l'exemple sans le compiler ni l'exécuter (`+noautorun`). */
+  autorun?: boolean;
+}
+
+/** Ids kebab-case, comme le manifeste de la galerie : un id hors ensemble
+ *  casserait le fragment (`#`, `&`, `=`, `+` y sont significatifs) ou le fetch
+ *  `src/<id>.typr` côté playground. Échouer au build vaut mieux qu'émettre
+ *  un lien « Unknown example » silencieux. */
+const EXAMPLE_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Lien fragment vers un exemple publié de la galerie (protocole du handoff
+ * LOCAL/Playground-Links-Handoff.md §1) : `#example=<id>` suffit, le code ne
+ * voyage pas dans l'URL. Le playground va chercher le manifeste et le
+ * snippet sur raw.githubusercontent ; c'est la forme canonique des cartes de
+ * la galerie et des sections « Try these examples » des guides.
+ *
+ * L'autorun est activé par défaut côté playground ; `autorun: false` émet le
+ * drapeau `+noautorun` et le code est chargé sans être exécuté.
+ */
+export function buildExampleLink(
+  id: string,
+  options: ExampleLinkOptions = {},
+): string {
+  if (!EXAMPLE_ID.test(id)) {
+    throw new Error(
+      `buildExampleLink: id ${JSON.stringify(id)} is not kebab-case (see static/examples/manifest.json)`,
+    );
+  }
+  const flag = options.autorun === false ? '+noautorun' : '';
+  return `${PLAYGROUND_URL}#example=${id}${flag}`;
+}
