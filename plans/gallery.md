@@ -1,12 +1,17 @@
 # Plan - Example Gallery for typr.github.io
 
-Status: PR1 content complete on `feat/gallery-content`. All 10 snippets
-verified against release v0.7.2. Manifest validates, thumbnails fresh,
-typecheck and build pass. Ready for PR1 submission.
+Status (2026-12-31): PR1 merged (deploy #2). PR2 complete and pushed on
+`feat/gallery-page` (commit 8e9f1280): gallery page, cards, navbar, guide
+links, link validation in both directions, expected_output assertion,
+project-entry validation per LOCAL/GALLERY.md §3b. All 10 fragment links
+verified live against the deployed playground; two snippets rewritten
+(cases 0277/0278, one WASM proposal). PR body drafted, ready to open:
+https://github.com/we-data-ch/typr.github.io/pull/new/feat/gallery-page
 
-The implementation-side reference is `LOCAL/Playground-Links-Handoff.md`.
-The binding website contract remains the Website Gallery specification in
-`LOCAL/`.
+The implementation-side references are `LOCAL/Playground-Links-Handoff.md`
+and `LOCAL/GALLERY.md` (new playground protocol: single-file entries
+unchanged, project entries additive). The binding website contract remains
+the Website Gallery specification in `LOCAL/`.
 
 ## 0. Resume conditions and branch strategy
 
