@@ -4,6 +4,78 @@ description: "Freedom versus safety, and where TypR's gradual typing sits betwee
 
 # Philosophy
 
+TypR is a development tool for making R easier to build and maintain in
+production. It is not a replacement for R, and it does not ask R users to
+abandon the ecosystem they already use. It adds the parts of a modern language
+toolchain that production code needs — explicit contracts, static feedback,
+refactoring-friendly structure, and repeatable verification — then emits plain
+R that remains readable and executable on its own.
+
+## The production promise
+
+R is exceptionally good at exploration, modelling and communicating with data.
+Production code has a different set of pressures: several people must understand
+it, callers must know what a function accepts and returns, data must keep the
+shape its consumers expect, and a change must fail early when it breaks a
+contract. TypR is designed to bring those guarantees to R code without turning
+the project into a different runtime or an isolated language ecosystem.
+
+The guiding idea is **clean code by design, not by effort**. Types, functions,
+records, interfaces, modules and pattern matching make the important structure
+visible in the source. The compiler then checks that structure before R runs it.
+This moves part of the maintenance work from code review and runtime debugging
+into a deterministic development loop.
+
+## Six principles
+
+### 1. Keep R's runtime and ecosystem
+
+TypR is a typed superset of R. The output is ordinary, readable R, not a new
+runtime hidden behind generated code. Existing R packages, S3/S4/R6 objects and
+R conventions remain usable through explicit signatures and interop boundaries.
+See [Compatibility with R](../reference/r-typr.md).
+
+### 2. Treat typing as a dial
+
+Safety should be introduced where it pays for itself. A small script can stay
+lightly annotated; a package boundary, public function or data model can be
+precise. Inference carries local details, while annotations describe the
+contracts that other code depends on. Untyped R is still available, but the
+boundary is visible rather than accidental.
+
+### 3. Make data contracts first-class
+
+The central question is often not “what class hierarchy is this object in?” but
+“what shape does this data have, and what can I do with it?”. Records, vectors,
+data frames, unions, refinements and structural interfaces express those facts
+directly. The same declarations can also produce runtime validators and a
+machine-readable [schema](../reference/schema.md).
+
+### 4. Prefer explicit, explainable rules
+
+TypR favours visible syntax and stable feedback over implicit magic: naming
+conventions, documented operators, exhaustive matches, explicit module
+visibility and stable diagnostic codes. A rule is useful in production only if a
+developer can understand why it exists and how to fix a violation.
+
+### 5. Keep escape hatches small and honest
+
+R remains the escape hatch for the parts of the ecosystem that are difficult to
+type — NSE, formulas, existing untyped functions or foreign objects. `extern`,
+`function(...)`, `R { ... }`, `Any` and opaque types make those boundaries
+explicit, while typed signatures keep the surrounding code checked. The goal is
+not to forbid dynamism, but to prevent an untyped fragment from silently
+becoming the contract of an entire package. See [Escape hatches](../reference/escape-hatches.md).
+
+### 6. Make the compiler part of everyday development
+
+The compiler is not only a release step. `check`, `build`, the language server,
+the tutor and the MCP server give developers and AI assistants fast, structured
+feedback while they write code. Documentation explains the intended usage; the
+compiler verifies the concrete program. The [MCP integration](../howto/mcp-server.md)
+closes that loop for assistants by returning real diagnostics, generated R and
+schema information instead of asking them to guess.
+
 ## Freedom vs Safety
 
 ![freedom vs safety](/img/freedom_safety2.png)

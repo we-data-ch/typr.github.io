@@ -94,10 +94,24 @@ type Eq <- interface { eq: (Self, Self) -> bool };
 type Ord <- interface { compare: (Self, Self) -> int };
 ```
 
-The standard library provides both methods for `int`, `num`, `char` and
-`bool`. `compare` returns `-1`, `0` or `1`. `NA` and `NaN` are rejected by
-`eq` and `compare`. Atomic arrays use R's native `unique` and `sort`; arrays
-of records use the element's `eq` and `compare` methods.
+The standard library provides both methods for `int` only (not yet released,
+after 0.7.2). `compare` returns `-1`, `0` or `1`. `unique`, `sort`, `max` and
+`min` take a vector whose elements satisfy `Eq` or `Ord`, and keep the element
+type: atomic vectors use R's native functions, and arrays of records use the
+element's `eq` and `compare` methods. `max` and `min` take one non-empty
+vector.
+
+```typr noplayground
+let xs: [int] <- [3, 1, 2];
+let hi: int <- max(xs);   # 3
+
+type Point <- list { x: int };
+let compare <- fn(a: Point, b: Point): int {
+  if (a$x < b$x) { 0 - 1 } else { if (a$x > b$x) { 1 } else { 0 } }
+};
+let ps: [Point] <- [Point:{ x = 1 }, Point:{ x = 3 }];
+let biggest: Point <- max(ps);   # the point with x = 3
+```
 
 ## Parameterized interfaces
 

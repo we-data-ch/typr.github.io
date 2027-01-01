@@ -297,6 +297,19 @@ type de retour déclarés.
 `\(` → lambda, `\identifiant(` → application partielle. `PartialApp` se désucre en
 `Lang::Function` pendant le typage — il n'atteint jamais la transpilation.
 
+#### Appeler un tableau de fonctions (pas encore publié, après 0.7.2)
+
+```typr
+let ops <- [add, mul];   # add, mul : (int, int) -> int
+ops(10, 3);              # [13, 30], de type [2, int] ; ≡ 10.ops(3)
+```
+
+Chaque fonction reçoit les mêmes arguments ; le résultat a un élément par fonction. Les fonctions
+doivent avoir exactement la même signature, noms des paramètres mis à part (T010). Aucun lifting :
+`ops([1, 2], 3)` est refusé (T088), et un tableau est passé entier aux fonctions qui en attendent un.
+Une fonction de même nom en portée l'emporte. L'appelé est un nom : `[add, mul](10, 3)` et
+`ops[1](10, 3)` ne sont pas des appels valides. En R : `typr_call_each(ops, ...)` (`std.R`).
+
 #### Dispatch forcé (turbofish) `f<Type>(...)`
 
 Une fonction surchargée sur un type personnalisé compile en méthode S3 : `f` sur un `Point`
@@ -626,6 +639,11 @@ libres ont ce type comme premier paramètre « l'implémente », sans mot-clé `
 où `I` est un alias d'interface n'est donc jamais un vrai appel de fonction (les alias vivent dans
 un espace de noms séparé des variables) — c'est un contrôle de compatibilité à la compilation qui
 échoue avec `InterfaceNotSatisfied` / `IncompatibleInterfaceMethod`.
+
+`Eq` (`eq`) et `Ord` (`compare`) sont fournies par la bibliothèque standard pour `int` seulement
+(pas encore publié, après 0.7.2). `unique`, `sort`, `max` et `min` exigent des éléments `Eq`/`Ord`
+et rendent le type d'élément de l'appelant : `max([3, 1, 2])` est un `int`, `max` sur un `[char]`
+est refusé.
 
 ### Interfaces paramétrées
 
