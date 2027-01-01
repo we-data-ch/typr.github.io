@@ -45,10 +45,12 @@ parse_as(0, "42");         # .Some(42)
 parse_as(0, "4.2");        # .None
 ```
 
-`Eq` and `Ord` provide structural equality and three-way comparison for
-`int`, `num`, `char` and `bool`. `NA` and `NaN` are errors for both operations.
-Atomic arrays keep R's native `unique` and `sort`; arrays of records call the
-element's `eq` or `compare` implementation.
+`Eq` and `Ord` provide structural equality and three-way comparison. The
+standard library implements them for `int` only; your own types opt in with an
+`eq` or `compare` function. `unique`, `sort`, `max` and `min` are constrained by
+them (not yet released, after 0.7.2): atomic vectors use R's native functions,
+and arrays of records call the element's `eq` or `compare`. See
+[interfaces](interfaces.md).
 
 `Monoid<T>` is a record, not an interface. It carries an empty value and an
 operation explicitly, allowing several monoids for one type and folds over

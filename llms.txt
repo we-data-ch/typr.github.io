@@ -128,6 +128,7 @@ Every page is listed below. Fetch a page's `.md` URL to get its full Markdown so
 - [Use dplyr/tidyr from TypR](https://we-data-ch.github.io/typr.github.io/docs/howto/use-dplyr-tidyr.md): Call dplyr, tidyr, and the rest of the tidyverse from typed TypR code.
 - [Build, test & document](https://we-data-ch.github.io/typr.github.io/docs/howto/build-and-test.md): The full development workflow of a TypR package: building, testing, and documenting it.
 - [Manage R dependencies with uvr](https://we-data-ch.github.io/typr.github.io/docs/howto/manage-r-dependencies.md): Declare, install and lock the R packages a TypR project depends on, using typr use and uvr.
+- [Use external Type Definitions](https://we-data-ch.github.io/typr.github.io/docs/howto/external-type-definitions.md): Resolve, pin, cache and vendor external Type Definitions for R packages with typr types, and understand tier and version degradation.
 - [Use raw R blocks](https://we-data-ch.github.io/typr.github.io/docs/howto/r-raw-blocks.md): Write plain R from TypR with raw R blocks and the other escape hatches, and know when to reach for them.
 - [Declare S3/S4 generics](https://we-data-ch.github.io/typr.github.io/docs/howto/generics-signatures.md): Declare the types of R's S3 and S4 generic functions so TypR can check calls into R's object systems.
 - [Connect an AI assistant via MCP](https://we-data-ch.github.io/typr.github.io/docs/howto/mcp-server.md): Give Claude Code, Claude Desktop, Cursor or any MCP client direct access to the TypR compiler, so it checks its own generated code instead of guess...
@@ -154,6 +155,7 @@ Every page is listed below. Fetch a page's `.md` URL to get its full Markdown so
 - [Signatures, @extern & Foreign](https://we-data-ch.github.io/typr.github.io/docs/reference/signatures.md): Type aliases, opaque types, typeconstructors, and the signature system for declaring types without bodies.
 - [Standard Library](https://we-data-ch.github.io/typr.github.io/docs/reference/stdlib.md): Typed signatures, structural interfaces and compiler intrinsics from TypR's standard library.
 - [Escape Hatches](https://we-data-ch.github.io/typr.github.io/docs/reference/escape-hatches.md): Dropping out of TypR's type system to write raw R or JavaScript.
+- [Type Definition manifest reference](https://we-data-ch.github.io/typr.github.io/docs/reference/type-definition-manifest.md): Reference for the typr-def.toml manifest, #! metadata keys, tiers, trust, lock entries and content digests used by external Type Definitions.
 - [TypR vs R — What Really Changes](https://we-data-ch.github.io/typr.github.io/docs/reference/cheatsheet.md): A side-by-side comparison of R and TypR.
 - [Compatibility with R](https://we-data-ch.github.io/typr.github.io/docs/reference/r-typr.md): Why TypR is a companion to R rather than a replacement, and how a TypR package stays an ordinary R package.
 - [Philosophy](https://we-data-ch.github.io/typr.github.io/docs/philosophy/intro.md): Freedom versus safety, and where TypR's gradual typing sits between R and a strict language.

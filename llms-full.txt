@@ -3104,6 +3104,144 @@ uvr run script.R
 
 ---
 
+## Use external Type Definitions
+
+An external Type Definition (`.ty` files plus a `typr-def.toml` manifest) describes the
+API of an R package so TypR can type-check calls into it. Definitions are fetched once,
+verified by content digest, cached outside the project, and referenced by `typr.lock`.
+They never make a build fail by themselves: when a definition cannot be used confidently,
+TypR degrades to untyped calls instead of breaking the build.
+
+External Type Definitions require TypR 0.6.0 or later.
+
+### Add a definition
+
+```bash
+typr types add shiny github:owner/typr-shiny
+```
+
+The first argument is the R package the definition describes; the second is the definition
+repository (`github:owner/repo[@rev]`, optionally with a `/subdir`). Omit the repository to
+use an explicit `typr.toml [types]` pin, or to ask the registry for a candidate when one is
+available.
+
+`typr use <package>` is the project-oriented command: it adds the R dependency and resolves
+a definition into `typr.lock` when one is available.
+
+Then inspect what is resolved:
+
+```bash
+typr types list
+```
+
+`typr types update [PACKAGE]` re-fetches and re-pins one entry (or all of them);
+`typr types vendor` archives the cached definitions under `ty/vendor/<pkg>/`.
+
+:::note[vendor does not feed the build]
+`typr types vendor` copies the definitions already in the global cache to
+`ty/vendor/<pkg>/` for archival. `check`/`build` still read `typr.lock` and the global
+cache, not `ty/vendor/` (decision 0019). Vendoring alone does not make a build independent
+of the cache in 0.6.2.
+:::
+
+### Configure trust and pins
+
+In `typr.toml`:
+
+```toml
+[types]
+trust = "T2"
+shiny = "github:owner/typr-shiny"
+```
+
+- `trust` is the confidence floor: `T1` is paranoid (only T1 entries are used with their
+  declared signatures), `T2` is the default, and `T3` also trusts generated definitions.
+  An entry whose tier is below the floor degrades to a variadic `Any` function.
+- A bare key pins a package to a definition repository. `typr types add` writes the exact
+  revision and digest into `typr.lock`; the pin in `typr.toml` is the project-level intent,
+  the lock is the resolved, verified entry.
+
+Commit `typr.toml` and `typr.lock`. The global cache
+(`~/.cache/typr/types/<pkg>/<digest>/`, or the platform cache directory) is machine state
+and is not committed.
+
+### Version floors and ceilings
+
+A manifest can declare the R package range it was written against:
+
+```toml
+[package]
+name = "shiny"
+since = "1.11.0"
+until = "2.0.0"   # optional; only when a break is known
+```
+
+At load time TypR compares the version observed when the definition was resolved
+(`r_version_seen` in `typr.lock`, or a fresh introspection when available) with `since` and
+`until`:
+
+- within the range: the entry's declared signature is used (if the tier meets `trust`);
+- below `since` or above `until`: TypR warns and degrades that definition's entries to `Any`
+  — the build still succeeds.
+
+If no version was ever observed, the version check is skipped.
+
+### What degrades, and what you see
+
+| Situation | Result |
+| --- | --- |
+| Entry tier below the project `trust` | Entry becomes a variadic `Any` function; warning |
+| Version below `since` or above `until` | Definition entries degrade to `Any`; warning |
+| Cache missing or unreadable | Definition skipped for that run; names stay untyped; warning |
+| Cached content digest differs from `typr.lock` | Definition skipped for that run; warning |
+| Pinned repository unreachable, but a valid cached copy exists | The cached copy is used; no network dependency |
+| Unreachable repository and no usable cache | Definition skipped for that run; names stay untyped; warning |
+
+Degradation never fails `check`/`build` by itself. One limitation to be aware of: when a
+definition as a whole cannot be loaded (missing or stale cache, unreadable manifest, digest
+mismatch), its names are not in scope for that run, and calling one produces an ordinary
+"not defined in this scope" type error. Entry-level degradation (tier below `trust`, or a
+version outside `since`/`until`) keeps the names, as variadic `Any` functions, so those calls
+type-check. This is stricter than the RFC's "never a hard error" wording for names of a
+whole definition that could not be loaded; it is tracked as a known gap.
+
+### Capabilities and R shims
+
+A definition can ship executable R (`R/` shims or raw `extern` blocks). The manifest must
+declare it:
+
+```toml
+[capabilities]
+r_shims = false
+extern_raw = false
+```
+
+- Undeclared R in a fetched definition is rejected at fetch time.
+- Declared `r_shims`/`extern_raw` pass with a warning that the code will run in your process.
+  The interactive confirmation/`--allow-r` flow described by RFC 0031 is not implemented yet;
+  declared capabilities currently pass with a warning.
+
+### Troubleshooting
+
+- **"not in the local cache" or "no longer matches typr.lock"**: run `typr types update
+  <pkg>` (or `typr types add` again with the same repository) to refresh the cache and the
+  lock. If you are offline, use a valid cached copy; vendoring is an archive and does not
+  replace the cache for the build in 0.6.2.
+- **A call is untyped or unknown**: check `typr types list` for the package and its tier. If
+  the tier is below your `trust`, either lower `trust` (only if you trust the definition) or
+  use a higher-tier definition. If the definition is missing from the cache, refresh it.
+- **Version degradation**: check the manifest's `since`/`until` and `r_version_seen` in
+  `typr.lock`. A definition written for an older R package will degrade; regenerate it or
+  pin a compatible definition.
+
+### See also
+
+- [Type Definition manifest reference](../reference/type-definition-manifest.md)
+- [Manage R dependencies with uvr](manage-r-dependencies.md)
+- [RFC 0031: External type definitions](https://github.com/we-data-ch/typr/blob/develop/rfcs/0031-external-type-definitions.md)
+
+---
+
 ## Use raw R blocks
 
 ## How to use raw R blocks in TypR
@@ -7728,10 +7866,24 @@ type Eq <- interface { eq: (Self, Self) -> bool };
 type Ord <- interface { compare: (Self, Self) -> int };
 ```
 
-The standard library provides both methods for `int`, `num`, `char` and
-`bool`. `compare` returns `-1`, `0` or `1`. `NA` and `NaN` are rejected by
-`eq` and `compare`. Atomic arrays use R's native `unique` and `sort`; arrays
-of records use the element's `eq` and `compare` methods.
+The standard library provides both methods for `int` only (not yet released,
+after 0.7.2). `compare` returns `-1`, `0` or `1`. `unique`, `sort`, `max` and
+`min` take a vector whose elements satisfy `Eq` or `Ord`, and keep the element
+type: atomic vectors use R's native functions, and arrays of records use the
+element's `eq` and `compare` methods. `max` and `min` take one non-empty
+vector.
+
+```typr noplayground
+let xs: [int] <- [3, 1, 2];
+let hi: int <- max(xs);   # 3
+
+type Point <- list { x: int };
+let compare <- fn(a: Point, b: Point): int {
+  if (a$x < b$x) { 0 - 1 } else { if (a$x > b$x) { 1 } else { 0 } }
+};
+let ps: [Point] <- [Point:{ x = 1 }, Point:{ x = 3 }];
+let biggest: Point <- max(ps);   # the point with x = 3
+```
 
 ### Parameterized interfaces
 
@@ -8232,10 +8384,12 @@ parse_as(0, "42");         # .Some(42)
 parse_as(0, "4.2");        # .None
 ```
 
-`Eq` and `Ord` provide structural equality and three-way comparison for
-`int`, `num`, `char` and `bool`. `NA` and `NaN` are errors for both operations.
-Atomic arrays keep R's native `unique` and `sort`; arrays of records call the
-element's `eq` or `compare` implementation.
+`Eq` and `Ord` provide structural equality and three-way comparison. The
+standard library implements them for `int` only; your own types opt in with an
+`eq` or `compare` function. `unique`, `sort`, `max` and `min` are constrained by
+them (not yet released, after 0.7.2): atomic vectors use R's native functions,
+and arrays of records call the element's `eq` or `compare`. See
+[interfaces](interfaces.md).
 
 `Monoid<T>` is a record, not an interface. It carries an empty value and an
 operation explicitly, allowing several monoids for one type and folds over
@@ -8413,6 +8567,163 @@ Vectorial blocks are re-parsed as a sequence of TypR elements (literals, calls, 
 | `JS { }` | no | JavaScript target |
 | `@{ }@` | partially (TypR elements only) | Lightweight vectorial expressions |
 | `Class(...)` | naming only | Referencing existing R classes |
+
+---
+
+## Type Definition manifest reference
+
+An external Type Definition is a Git repository containing:
+
+```text
+typr-def.toml          # manifest (required)
+ty/*.ty                # declarations (required, one or more files)
+R/shims.R              # optional, only when capabilities.r_shims = true
+tests/smoke.ty         # optional
+```
+
+The manifest is `typr-def.toml` — not the consuming project's `typr.toml`.
+
+### typr-def.toml
+
+```toml
+format_version = 1                  # required; the current version is 1
+
+[package]
+name = "shiny"                      # required: R package name
+since = "1.11.0"                    # required: floor for the R package version
+# until = "2.0.0"                   # optional: ceiling, only when a break is known
+
+[definition]
+version = "0.3.0"                   # required: semver of the definition itself
+tier = "T2"                         # required: default tier for entries without #! tier
+
+[provider]
+type = "community"                  # official | community | generated | local
+repository = "github:alice/typr-shiny"
+
+[capabilities]
+r_shims = false                     # ships an R/ shim directory?
+extern_raw = false                  # uses extern ... r#"..."# blocks?
+```
+
+| Field | Meaning |
+| --- | --- |
+| `format_version` | Manifest schema version. An unrecognized value refuses the definition; it is never guessed. |
+| `[package] name` | R package the definition describes. |
+| `[package] since` | Minimum R package version (floor). |
+| `[package] until` | Maximum R package version (ceiling), only for a known break. |
+| `[definition] version` | Semver of the definition, independent of the R package version. |
+| `[definition] tier` | Default tier (`T1`/`T2`/`T3`) for entries without a `#! tier`. |
+| `[provider] type` | Provenance: `official`, `community`, `generated` or `local`. |
+| `[provider] repository` | Where the definition came from (`github:owner/repo[@rev][/subdir]`). |
+| `[capabilities] r_shims` | Whether the definition ships executable R in `R/`. Default `false`. |
+| `[capabilities] extern_raw` | Whether it uses raw `extern` R blocks. Default `false`. |
+
+### Tiers and trust
+
+Tiers record confidence, not provenance (decision 0015); `[provider] type` records provenance.
+The compiler only compares a tier with the project's `trust`; the meaning of each tier is
+defined by the definition/registry.
+
+- `T1` — highest confidence.
+- `T2` — default confidence.
+- `T3` — generated/low-confidence definitions; trusted only when the project's `trust`
+  allows it.
+
+At load time, an entry whose tier is at or above the project `trust` is loaded with its
+declared signature. An entry below it degrades to a variadic `Any` function. The default
+project trust is `T2` when `typr.toml` has no `[types] trust`; `T1` is paranoid and `T3`
+also trusts generated code. See [Use external Type Definitions](../howto/external-type-definitions.md).
+
+### `#!` metadata in .ty files
+
+Definitions are ordinary TypR files. A metadata block immediately before a declaration
+attaches to that declaration:
+
+```typr
+#! pkg: shiny
+#! tier: T2
+#! since: 1.11.0
+#! ret: UI object, opaque on the TypR side
+#! example: fluidPage(titlePanel("hello"))
+@fluidPage: (Any) -> Foreign<Any>;
+```
+
+| Key | Meaning |
+| --- | --- |
+| `pkg` | Package name (documentation/provenance). |
+| `tier` | Entry tier; overrides `[definition] tier` for this entry. |
+| `since` / `until` | Per-entry version metadata, with the same meaning as the manifest. |
+| `param name: description` | Parameter documentation; repeat once per parameter. |
+| `ret` | Return documentation. |
+| `coercion` / `note` | Coercion/note documentation. |
+| `example` | Example; repeat for several. |
+| `seealso` | Comma-separated related names. |
+| `targets` | Target list parsed by the stdlib metadata reader; not required for definitions. |
+
+Unknown `#!` keys are ignored, so definitions can carry forward-compatible metadata.
+
+### typr.lock entries
+
+`typr.lock` records the exact, verified resolution:
+
+```toml
+[[definition]]
+package = "shiny"
+repository = "github:owner/typr-shiny"
+version = "0.3.0"
+rev = "<commit>"
+digest = "sha256:<hex>"
+tier = "T2"
+r_version_seen = "1.11.0"   # optional; R package version observed at add/update time
+```
+
+| Field | Meaning |
+| --- | --- |
+| `package` | R package the definition describes. |
+| `repository` | Definition repository, optionally with a revision or subdir. |
+| `version` | Version of the definition itself (`[definition] version`). |
+| `rev` | Commit the definition was fetched at. |
+| `digest` | Content digest of the cached definition. |
+| `tier` | Tier of the definition (default for entries without `#! tier`). |
+| `r_version_seen` | R package version observed when the definition was resolved; when absent, the `since`/`until` check is skipped. |
+
+Commit `typr.lock`. The global cache (`~/.cache/typr/types/<pkg>/<digest>/`, or the platform
+cache directory) is machine state and is not committed.
+
+### Content digest and cache layout
+
+The digest is SHA-256 over every tracked file in the definition, in sorted relative-path
+order. For each file the hash input is: the POSIX relative path, a NUL byte, the file length
+as a little-endian `u64`, then the raw file bytes. The cache layout is:
+
+```text
+<cache-dir>/typr/types/<pkg>/<digest-without-sha256-prefix>/
+  typr-def.toml
+  ty/...
+```
+
+`check`/`build`/`run` re-verify the cached copy against `typr.lock`'s digest before loading
+it. A missing, unreadable or digest-mismatched cache skips the definition for that run with
+a warning; it does not fail the build by itself. `typr types vendor` copies the cached
+definition to `ty/vendor/<pkg>/` for archival, but the build still reads the cache (decision
+0019).
+
+### Capabilities
+
+`[capabilities]` is a fetch-time gate, not a documentation field:
+
+- A definition that ships `R/` shims or raw `extern ... r#"..."#` blocks but leaves the
+  corresponding flag `false` is rejected when it is fetched.
+- A definition that declares `true` passes with a warning that executable R will run in the
+  consuming project's process. The interactive confirmation/`--allow-r` flow from RFC 0031
+  is not implemented yet; declared capabilities currently pass with a warning.
+
+### See also
+
+- [Use external Type Definitions](../howto/external-type-definitions.md)
+- [RFC 0031: External type definitions](https://github.com/we-data-ch/typr/blob/develop/rfcs/0031-external-type-definitions.md)
+- [`typr types` CLI](https://github.com/we-data-ch/typr/blob/develop/crates/typr-cli/src/type_registry.rs)
 
 ---
 
@@ -8791,6 +9102,78 @@ TypR does not compete with R. It amplifies R with software engineering good prac
 ---
 
 ## Philosophy
+
+TypR is a development tool for making R easier to build and maintain in
+production. It is not a replacement for R, and it does not ask R users to
+abandon the ecosystem they already use. It adds the parts of a modern language
+toolchain that production code needs — explicit contracts, static feedback,
+refactoring-friendly structure, and repeatable verification — then emits plain
+R that remains readable and executable on its own.
+
+### The production promise
+
+R is exceptionally good at exploration, modelling and communicating with data.
+Production code has a different set of pressures: several people must understand
+it, callers must know what a function accepts and returns, data must keep the
+shape its consumers expect, and a change must fail early when it breaks a
+contract. TypR is designed to bring those guarantees to R code without turning
+the project into a different runtime or an isolated language ecosystem.
+
+The guiding idea is **clean code by design, not by effort**. Types, functions,
+records, interfaces, modules and pattern matching make the important structure
+visible in the source. The compiler then checks that structure before R runs it.
+This moves part of the maintenance work from code review and runtime debugging
+into a deterministic development loop.
+
+### Six principles
+
+#### 1. Keep R's runtime and ecosystem
+
+TypR is a typed superset of R. The output is ordinary, readable R, not a new
+runtime hidden behind generated code. Existing R packages, S3/S4/R6 objects and
+R conventions remain usable through explicit signatures and interop boundaries.
+See [Compatibility with R](../reference/r-typr.md).
+
+#### 2. Treat typing as a dial
+
+Safety should be introduced where it pays for itself. A small script can stay
+lightly annotated; a package boundary, public function or data model can be
+precise. Inference carries local details, while annotations describe the
+contracts that other code depends on. Untyped R is still available, but the
+boundary is visible rather than accidental.
+
+#### 3. Make data contracts first-class
+
+The central question is often not “what class hierarchy is this object in?” but
+“what shape does this data have, and what can I do with it?”. Records, vectors,
+data frames, unions, refinements and structural interfaces express those facts
+directly. The same declarations can also produce runtime validators and a
+machine-readable [schema](../reference/schema.md).
+
+#### 4. Prefer explicit, explainable rules
+
+TypR favours visible syntax and stable feedback over implicit magic: naming
+conventions, documented operators, exhaustive matches, explicit module
+visibility and stable diagnostic codes. A rule is useful in production only if a
+developer can understand why it exists and how to fix a violation.
+
+#### 5. Keep escape hatches small and honest
+
+R remains the escape hatch for the parts of the ecosystem that are difficult to
+type — NSE, formulas, existing untyped functions or foreign objects. `extern`,
+`function(...)`, `R { ... }`, `Any` and opaque types make those boundaries
+explicit, while typed signatures keep the surrounding code checked. The goal is
+not to forbid dynamism, but to prevent an untyped fragment from silently
+becoming the contract of an entire package. See [Escape hatches](../reference/escape-hatches.md).
+
+#### 6. Make the compiler part of everyday development
+
+The compiler is not only a release step. `check`, `build`, the language server,
+the tutor and the MCP server give developers and AI assistants fast, structured
+feedback while they write code. Documentation explains the intended usage; the
+compiler verifies the concrete program. The [MCP integration](../howto/mcp-server.md)
+closes that loop for assistants by returning real diagnostics, generated R and
+schema information instead of asking them to guess.
 
 ### Freedom vs Safety
 
