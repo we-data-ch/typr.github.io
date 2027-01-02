@@ -11,6 +11,12 @@
  *   - existence de chaque fichier référencé : src/<id>.typr, card_image
  *     (sous static/, convention img/gallery/<id>.svg), source_doc (sous
  *     docs/) ;
+ *   - entrées projet (type: "project", protocole LOCAL/GALLERY.md §3b) :
+ *     `files` (1 à 50 chemins relatifs, aucun `..`, tous présents sous
+ *     src/<id>/), `open` facultatif mais doit figurer dans `files` ;
+ *   - liens playground : chaque guide source porte le lien #example= exact
+ *     que la carte émet, et aucun lien #example= de la doc ne désigne un id
+ *     absent du manifeste ou avec le mauvais drapeau d'autorun ;
  *   - aucun fichier orphelin dans src/ (un .typr sans entrée de manifeste
  *     serait un exemple que plus personne ne voit).
  *
@@ -67,6 +73,23 @@ const REQUIRED = [
 // without expected_failure). See the per-entry check below.
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SEMVER = /^\d+\.\d+\.\d+$/;
+
+/** Fichiers Markdown de la doc, du blog et des pages : là où un lien
+ *  fragment peut apparaître. Un dossier absent n'est pas une erreur (un
+ *  --root de test peut ne pas les avoir tous). */
+function* walkMarkdown(dir) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) yield* walkMarkdown(full);
+    else if (/\.(md|mdx)$/.test(entry.name)) yield full;
+  }
+}
 
 const IN_CI = Boolean(process.env.GITHUB_ACTIONS);
 const RED = IN_CI || process.stdout.isTTY ? '\u001b[31m' : '';
@@ -229,12 +252,61 @@ function main() {
       errors.push(`${label}: expected_output is required (autorun example)`);
     }
 
+    const isProject = entry.type === 'project';
+    if (entry.type !== undefined && !isProject) {
+      errors.push(
+        `${label}: type ${JSON.stringify(entry.type)} is not allowed. Allowed: absent (single file) or "project"`,
+      );
+    }
+
     if (entry.id !== undefined && KEBAB.test(entry.id)) {
-      const snippet = path.join(srcDir, `${entry.id}.typr`);
-      if (!fs.existsSync(snippet)) {
-        errors.push(
-          `${label}: snippet not found at static/examples/src/${entry.id}.typr`,
-        );
+      if (isProject) {
+        // Entrée projet (GALLERY.md §3b) : les fichiers vivent sous
+        // src/<id>/<chemin> et sont fetchés un par un, jamais archivés.
+        const files = entry.files;
+        if (
+          !Array.isArray(files) ||
+          files.length < 1 ||
+          files.length > 50 ||
+          !files.every((f) => typeof f === 'string' && f.length > 0)
+        ) {
+          errors.push(
+            `${label}: "files" must be an array of 1 to 50 non-empty path strings (project example)`,
+          );
+        } else {
+          for (const rel of files) {
+            const normalized = rel.replaceAll('\\', '/');
+            if (
+              normalized.startsWith('/') ||
+              normalized.split('/').includes('..')
+            ) {
+              errors.push(
+                `${label}: file path ${JSON.stringify(rel)} escapes the example folder`,
+              );
+              continue;
+            }
+            if (!fs.existsSync(path.join(srcDir, entry.id, normalized))) {
+              errors.push(
+                `${label}: file "${normalized}" not found at static/examples/src/${entry.id}/${normalized}`,
+              );
+            }
+          }
+          if (
+            entry.open !== undefined &&
+            !files.includes(entry.open.replaceAll('\\', '/'))
+          ) {
+            errors.push(
+              `${label}: "open" ${JSON.stringify(entry.open)} is not listed in "files"`,
+            );
+          }
+        }
+      } else {
+        const snippet = path.join(srcDir, `${entry.id}.typr`);
+        if (!fs.existsSync(snippet)) {
+          errors.push(
+            `${label}: snippet not found at static/examples/src/${entry.id}.typr`,
+          );
+        }
       }
 
       const expectedImage = `img/gallery/${entry.id}.svg`;
@@ -259,6 +331,18 @@ function main() {
         errors.push(
           `${label}: source_doc "${entry.source_doc}" not found under docs/`,
         );
+      } else if (entry.id !== undefined && KEBAB.test(entry.id)) {
+        // Le guide source doit porter le lien fragment exact que la carte
+        // émet : même id, même drapeau d'autorun (sections « Try these
+        // examples »). Un lien absent ou différent serait une carte qui ment
+        // sur son propre guide.
+        const flag = entry.autorun === false ? '+noautorun' : '';
+        const expectedLink = `#example=${entry.id}${flag}`;
+        if (!fs.readFileSync(doc, 'utf8').includes(expectedLink)) {
+          errors.push(
+            `${label}: source_doc "${entry.source_doc}" lacks the playground link "${expectedLink}"`,
+          );
+        }
       }
     }
   });
@@ -273,6 +357,45 @@ function main() {
     }
   } else {
     errors.push('src/ directory not found under static/examples/');
+  }
+
+  // Réciproque : tout lien `#example=` de la doc (guides, blog, pages) doit
+  // désigner une entrée du manifeste, avec le même comportement d'autorun.
+  // Un id inconnu produit « Unknown example » dans le playground ; un
+  // drapeau faux fait mentir le lien sur ce que la carte affiche.
+  const byId = new Map(
+    manifest
+      .filter((e) => e && typeof e === 'object' && typeof e.id === 'string')
+      .map((e) => [e.id, e]),
+  );
+  const FRAGMENT = /#example=([a-z0-9]+(?:-[a-z0-9]+)*)(\+(?:autorun|noautorun))?/g;
+  for (const source of ['docs', 'blog', 'src/pages']) {
+    for (const file of walkMarkdown(path.join(opts.root, source))) {
+      const rel = path.relative(opts.root, file).replaceAll(path.sep, '/');
+      for (const match of fs.readFileSync(file, 'utf8').matchAll(FRAGMENT)) {
+        const id = match[1];
+        const flag = match[2] ?? '';
+        const entry = byId.get(id);
+        if (entry === undefined) {
+          errors.push(
+            `${rel}: "#example=${id}" has no manifest entry (Unknown example in the playground)`,
+          );
+          continue;
+        }
+        // `+autorun` explicite est accepté : même comportement que l'absence
+        // de drapeau, forme valide du protocole.
+        const expected = entry.autorun === false ? '+noautorun' : '';
+        if (expected === '' && flag === '+noautorun') {
+          errors.push(
+            `${rel}: "#example=${id}+noautorun" loads without running, but the manifest autoruns "${id}"`,
+          );
+        } else if (expected === '+noautorun' && flag !== '+noautorun') {
+          errors.push(
+            `${rel}: "#example=${id}${flag}" autoruns, but the manifest marks "${id}" as check-only`,
+          );
+        }
+      }
+    }
   }
 
   if (errors.length > 0) {
@@ -310,7 +433,7 @@ function main() {
   const verifiedCount = manifest.filter((e) => e.verified === true).length;
   const failureCount = manifest.filter((e) => e.expected_failure === true).length;
   process.stdout.write(
-    `${GREEN}[OK]${RESET} manifest.json: ${manifest.length} entries, ${verifiedCount} verified, ${failureCount} expected_failure, no orphans\n`,
+    `${GREEN}[OK]${RESET} manifest.json: ${manifest.length} entries, ${verifiedCount} verified, ${failureCount} expected_failure, no orphans, playground links consistent\n`,
   );
 }
 

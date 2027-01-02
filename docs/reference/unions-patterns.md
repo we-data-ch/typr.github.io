@@ -8,6 +8,14 @@ This page covers tagged union types and the `match` expression in TypR.
 
 <!-- truncate -->
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [Unions and pattern matching](https://we-data-ch.github.io/typr-playground.github.io/#example=unions-pattern-matching) (runs automatically)
+
+:::
+
 ## Defining tagged unions
 
 ```typr

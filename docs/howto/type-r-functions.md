@@ -9,6 +9,14 @@ description: "Add type safety to R functions you already have — base R, your o
 This guide shows how to add type safety to R functions you already have — base R,
 your own helpers, or third-party packages — without rewriting them.
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [Type existing R functions](https://we-data-ch.github.io/typr-playground.github.io/#example=extern-existing-r-function) (runs automatically)
+
+:::
+
 ## Why use signatures?
 
 By default, untyped R functions accept `Any` and return `Empty`. The compiler

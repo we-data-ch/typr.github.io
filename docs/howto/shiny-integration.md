@@ -12,6 +12,14 @@ same interop pattern as [Use dplyr/tidyr from TypR](use-dplyr-tidyr): keep the
 reactive plumbing in `R {}` blocks, and move the business logic it calls into
 typed functions.
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [Type a Shiny module](https://we-data-ch.github.io/typr-playground.github.io/#example=typed-shiny-module+noautorun) (loads without running)
+
+:::
+
 ## The core pattern: typed logic, untyped glue
 
 A typical Shiny server pulls a reactive value and renders it:

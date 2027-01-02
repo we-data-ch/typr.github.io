@@ -64,7 +64,8 @@ const BROKEN_SUFFIX = '-broken';
  * sens ou la portée de la vérification :
  *
  *   - `expected_failure: true` inverse l'oracle (comme `compile_fail`) :
- *     l'exemple ne vaut que tant que le compilateur le rejette ;
+ *     l'exemple ne vaut que tant que le compilateur le rejette, avec le
+ *     diagnostic qu'annonce `expected_output` ;
  *   - `verified: false` met l'extrait en quarantaine : la carte est cachée
  *     mais le fichier reste servi — il ne peut donc plus faire échouer la
  *     doc pendant qu'on le corrige (le validate-manifest continue de
@@ -253,6 +254,10 @@ function collectExampleSnippets() {
       origin: 'example',
       compileFail: entry.expected_failure === true,
       skipped: entry.verified === false,
+      expectedOutput:
+        entry.expected_failure === true && typeof entry.expected_output === 'string'
+          ? entry.expected_output
+          : null,
       code: fs.readFileSync(abs, 'utf8'),
     });
   }
@@ -360,9 +365,26 @@ function report(blocks, failures) {
     return;
   }
 
-  for (const { block, output } of failures) {
+  for (const { block, reason, output } of failures) {
     const kw = block.origin === 'example' ? 'expected_failure' : 'compile_fail';
-    if (block.compileFail) {
+    if (reason === 'wrong-diagnostic') {
+      out.write(
+        `\n${RED}✗${RESET} ${block.file}:${block.fenceLine} : refusé, mais pas avec le diagnostic annoncé\n`,
+      );
+      out.write(
+        `${DIM}    Le manifeste promet « ${block.expectedOutput} » : soit le diagnostic a\n` +
+          `    bougé et expected_output doit suivre, soit l'échec a une autre cause et\n` +
+          `    l'exemple ne démontre plus ce qu'il affiche.${RESET}\n`,
+      );
+      out.write(indent(output, '    '));
+      if (IN_CI) {
+        out.write(
+          `::error file=${block.file},line=${block.fenceLine},title=expected_failure : diagnostic inattendu::Le manifeste annonce « ${block.expectedOutput} », le refus dit autre chose.\n`,
+        );
+      }
+      continue;
+    }
+    if (reason === 'compiles') {
       // Pas de diagnostic à montrer : le problème, c'est justement qu'il n'y en
       // a plus.
       out.write(
@@ -490,8 +512,18 @@ async function main() {
       if (block.compileFail === r.ok) {
         failures.push({
           block,
+          reason: block.compileFail ? 'compiles' : 'invalid',
           output: r.ok ? '' : remapDiagnostics(cleanOutput(r.output), block),
         });
+      } else if (block.compileFail && !r.ok && block.expectedOutput) {
+        // Oracle double d'un expected_failure de la galerie (D3) : le refus,
+        // puis le diagnostic annoncé. Un échec pour une autre raison (erreur
+        // de parse, signature qui a bougé) ne démontre plus ce que la
+        // vignette et la carte affichent.
+        const output = remapDiagnostics(cleanOutput(r.output), block);
+        if (!output.includes(block.expectedOutput)) {
+          failures.push({ block, reason: 'wrong-diagnostic', output });
+        }
       }
     });
 

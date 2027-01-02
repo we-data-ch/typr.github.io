@@ -9,6 +9,14 @@ description: "Call dplyr, tidyr, and the rest of the tidyverse from typed TypR c
 TypR does not require you to abandon the tidyverse. This guide shows how to
 use dplyr, tidyr, and related packages from typed code.
 
+:::tip Try these examples
+
+Open the example from this guide in the playground, no installation needed:
+
+- [Typed dplyr pipeline](https://we-data-ch.github.io/typr-playground.github.io/#example=typed-dplyr-pipeline+noautorun) (loads without running)
+
+:::
+
 ## The core pattern: `R {}` blocks
 
 Tidyverse functions rely heavily on non-standard evaluation (NSE), formulas,

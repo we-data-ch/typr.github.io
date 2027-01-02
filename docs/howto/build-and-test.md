@@ -9,6 +9,15 @@ description: "The full development workflow of a TypR package: building, testing
 A TypR package is a normal R package with one extra folder. This guide covers
 the full development workflow: building, testing, and documenting.
 
+:::tip Try these examples
+
+Open the examples from this guide in the playground, no installation needed:
+
+- [Build and test a package](https://we-data-ch.github.io/typr-playground.github.io/#example=typr-check-build-test+noautorun) (loads without running)
+- [Inline Test blocks](https://we-data-ch.github.io/typr-playground.github.io/#example=test-blocks+noautorun) (loads without running)
+
+:::
+
 ## Package structure
 
 A TypR package follows standard R package conventions:

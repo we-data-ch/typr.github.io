@@ -1,41 +1,51 @@
-# Website
+# TypR documentation website
 
-This website is built using [Docusaurus](https://docusaurus.io/), a modern static website generator.
+This website is built with [Docusaurus](https://docusaurus.io/). It documents
+TypR, a typed superset of R, and publishes an
+[example gallery](https://we-data-ch.github.io/typr.github.io/gallery) whose
+snippets are machine-checked against the released compiler.
 
 ## Installation
 
 ```bash
-yarn
+npm install
 ```
 
-## Local Development
+## Local development
 
 ```bash
-yarn start
+npm start
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
+This starts a local development server. Most changes are reflected live
+without restarting the server.
 
 ## Build
 
 ```bash
-yarn build
+npm run build
 ```
 
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
+This generates static content into the `build` directory, which can be served
+by any static hosting service.
 
 ## Deployment
 
-Using SSH:
+Deployment to GitHub Pages runs on every push to `main` (see
+`.github/workflows/deploy.yml`); there is nothing to run by hand.
+
+## Example gallery
+
+The gallery examples live in `static/examples/`: one `manifest.json` plus one
+self-contained snippet per example in `src/<id>.typr`. Three scripts keep
+them honest, all part of CI:
 
 ```bash
-USE_SSH=true yarn deploy
+npm run check:examples            # typr check on every snippet and doc block
+node scripts/validate-manifest.mjs
+node scripts/gen-gallery-images.mjs   # --check for a non-mutating pass
 ```
 
-Not using SSH:
-
-```bash
-GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+`typr check` writes `std.ty` and `context.json` in the working directory;
+delete those artifacts before committing. See CONTRIBUTING.md for the full
+workflow.

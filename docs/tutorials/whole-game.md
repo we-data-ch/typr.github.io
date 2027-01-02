@@ -24,6 +24,15 @@ following along and actually building the package is strongly recommended.
 
 > **Duration:** 15 to 20 minutes.
 
+:::tip Try these examples
+
+Open the examples from this guide in the playground, no installation needed:
+
+- [Split a string, safely](https://we-data-ch.github.io/typr-playground.github.io/#example=whole-game-str-split-one) (runs automatically)
+- [Catch the bug before it runs](https://we-data-ch.github.io/typr-playground.github.io/#example=compile-error-demo) (expected compile error)
+
+:::
+
 ## Prerequisites
 
 - **R** (≥ 4.1) installed

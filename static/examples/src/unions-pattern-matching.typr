@@ -12,8 +12,8 @@ let area <- fn(s: Shape): num {
 
 let describe <- fn(s: Shape): char {
   match s {
-    .Circle(_) => "circle",
-    .Square(_) => "square",
+    .Circle(radius) => "circle",
+    .Square(side) => "square",
   }
 };
 

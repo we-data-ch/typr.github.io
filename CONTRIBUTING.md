@@ -160,6 +160,27 @@ périmerait dès la PR suivante.
 `typr check` n'a pas besoin de R : il se contente d'un avertissement quand
 `Rscript` est absent.
 
+### La galerie d'exemples
+
+Les exemples publiés sur `/gallery` vivent dans `static/examples/` : un
+`manifest.json` canonique et un snippet autonome par exemple dans
+`src/<id>.typr`. Le même jeu de fichiers sert trois consommateurs : la page
+galerie (import au build), le playground (fetch sur raw.githubusercontent)
+et la CI ci-dessus, qui vérifie chaque snippet comme un bloc de la doc.
+
+Deux scripts complètent `check:examples`, tous deux bloquants en CI :
+
+```bash
+node scripts/validate-manifest.mjs   # schéma, ids, fichiers référencés, liens playground
+node scripts/gen-gallery-images.mjs  # régénère les vignettes ; --check pour la CI
+```
+
+Le validateur vérifie aussi les liens `#example=` dans les deux sens : chaque
+page `source_doc` porte le lien de son exemple, et tout lien de la doc pointe
+vers un id du manifeste avec le bon drapeau d'autorun. Après toute édition
+d'un snippet, relancer la régénération des vignettes avant de committer ;
+`gen-gallery-images.mjs --check` dit si tu as oublié.
+
 ## Ne pas commiter
 
 `node_modules/`, `build/` et `.docusaurus/` sont ignorés. Ils l'ont longtemps
