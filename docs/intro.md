@@ -18,14 +18,14 @@ a compiler checks your types, and the output is ordinary R.
 
 You need:
 
-- **A basic knowledge of R** — syntax, functions, the `<-` assignment.
-- **A recent version of R** installed.
+- **A basic knowledge of R (optional)** — syntax, functions, the `<-` assignment. If not, you can still follow the tutorial.
+- **A recent version of R** installed. You can still install it with the `typr compiler`.
 - **The `typr` compiler.** Head to the [installation guide](reference/installation.md)
   and come back once `typr --version` prints a version number.
 
-Everything else (IDE, editor, RStudio) is optional.
+Everything else (IDE, editor, RStudio) is optional. You can try our [online IDE](https://we-data-ch.github.io/typr-playground.github.io/).
 
-:::tip Prefer to learn inside your editor?
+:::tip Prefer to learn inside your editor or with your AI agent?
 
 Like `vimtutor` for Vim, `typr tutor` is a hands-on course built into the
 compiler: twelve short lessons, each a TypR file whose comments explain and
