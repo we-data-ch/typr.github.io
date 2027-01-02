@@ -25,10 +25,11 @@
  * dans le champ `prec` des lexèmes ci-dessous et regroupés à la génération.
  */
 export const PRECEDENCE_ROLES = {
-  4: 'member access / UFCS, pipe, membership, validating cast',
+  5: 'member access / UFCS, pipe, membership, validating cast',
+  4: '`%op%` operators, `%%` and `%/%` included',
   3: 'multiplicative',
   2: 'additive',
-  1: 'comparison, logical, custom operators',
+  1: 'comparison, logical',
 };
 
 /**
@@ -87,11 +88,11 @@ export const LEXEMES = {
   Test: { form: 'Test { ... }', gloss: 'Test block, transpiled to testthat. `Test[...]` is the file-level form.' },
 
   // --- cast et opérateurs mot ------------------------------------------------
-  'as!': { prec: 4, gloss: 'Validating cast: calls the generated `validate_T(x)` at runtime.' },
+  'as!': { prec: 5, gloss: 'Validating cast: calls the generated `validate_T(x)` at runtime.' },
   as: { gloss: 'Renames on import: `import Math as M;`, `use Math::{sin as s};`. Never a cast — that is `as!`.' },
   and: { prec: 1, gloss: 'Logical *and*, word spelling of `&&`.' },
   or: { prec: 1, gloss: 'Logical *or*, word spelling of `||`.' },
-  in: { prec: 4, gloss: 'Membership. Iterates in `for (x in xs)`, and refines in the conditional type `T if T1 in T2`.' },
+  in: { prec: 5, gloss: 'Membership. Iterates in `for (x in xs)`, and refines in the conditional type `T if T1 in T2`.' },
 
   // --- constantes ------------------------------------------------------------
   true: { gloss: 'Boolean truth. `TRUE` is the R spelling of the same value.' },
@@ -152,7 +153,7 @@ export const LEXEMES = {
   '||': { prec: 1, gloss: 'Logical *or* (scalar), spelled `or` in words.' },
   '&': { prec: 1, gloss: 'Vectorized *and*, as in R.' },
   '!': { gloss: 'Negation as a prefix; postfixed to an expression (`x!;`) it is the mutation sugar.' },
-  '|>': { prec: 4, gloss: 'Pipe: `x |> f()` ≡ `f(x)`.' },
+  '|>': { prec: 5, gloss: 'Pipe: `x |> f()` ≡ `f(x)`.' },
   '+': { prec: 2, gloss: 'Addition; also type-level arithmetic on indices (`type Combined <- A + B;`).' },
   '-': { prec: 2, gloss: 'Subtraction, and unary minus.' },
   '*': { prec: 3, gloss: 'Multiplication.' },
@@ -162,9 +163,9 @@ export const LEXEMES = {
   '}@': { gloss: 'Closes a vectorized block.' },
   '...': { gloss: 'Runtime spread and variadic parameter.' },
   '..': { gloss: 'Nominal spread, in a record literal: `Point:{ ..source, x = 1 }`.' },
-  '::': { prec: 4, gloss: 'Module member access. A historical alias of `$`; after `$` it also begins `$::{` record-field extension.' },
-  $: { prec: 4, gloss: 'Record field/module access, in-place field assignment, and the receiver prefix for `$:{` updates and `$::{` extensions.' },
-  '.': { prec: 4, gloss: 'UFCS call `x.f(y)` ≡ `f(x, y)`, and positional tuple access `t.1` (1-based).' },
+  '::': { prec: 5, gloss: 'Module member access. A historical alias of `$`; after `$` it also begins `$::{` record-field extension.' },
+  $: { prec: 5, gloss: 'Record field/module access, in-place field assignment, and the receiver prefix for `$:{` updates and `$::{` extensions.' },
+  '.': { prec: 5, gloss: 'UFCS call `x.f(y)` ≡ `f(x, y)`, and positional tuple access `t.1` (1-based).' },
   '=': { gloss: 'Named-field and default-value separator (`greeting: char = "Hi"`). Never a comparison — that is `==`.' },
   ';': { gloss: 'Ends an instruction. Omitting it is tolerated with a warning, except on the last expression of a block.' },
   ',': { gloss: 'Separates arguments, fields and type parameters.' },
@@ -201,7 +202,7 @@ export const RULES = {
   'operators.custom': {
     section: 'operators',
     form: '%op%',
-    prec: 1,
+    prec: 4,
     gloss: 'R-style custom infix operator, declared with a backquoted name: `` `%+%` ``.',
   },
   'operators.lambda': {

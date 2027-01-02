@@ -87,6 +87,21 @@ x |> f() |> g()!;         # ≡  x <- x |> f() |> g();
 obj.method()!;            # ≡  obj <- obj.method();
 ```
 
+#### Indexation et affectation indexée (pas encore publié, après 0.7.2)
+
+```typr
+v[2]; v[[2]];      # un élément
+v[1:3]; v[mask];   # une sélection
+v[-1];             # le dernier
+p$xs[1]; f()[1]; [1, 2, 3][2]; m[1][2];   # l'index est un suffixe
+v[i] <- x;         # remplace un élément ; hors limites : erreur
+rec$xs[2] <- 9;    # cible : variable ($ champ)* puis au plus un index
+```
+
+Après un appel ou un littéral, `[` doit être collé : une espace ou un retour à la ligne commence
+une autre expression. `v[1:2] <- ...` est refusé (T095). `rec[["age"]]` vaut `rec$age`. Un type
+définit ses crochets avec `` `[[` ``, `` `[` `` et `` `[[<-` `` (§11) ; `$` n'est pas redéfinissable.
+
 `expr!;` exige que la tête de la chaîne `.`/`|>` soit une variable assignable ; `3!;` par exemple
 est rejeté au parsing.
 
@@ -644,6 +659,21 @@ un espace de noms séparé des variables) — c'est un contrôle de compatibilit
 (pas encore publié, après 0.7.2). `unique`, `sort`, `max` et `min` exigent des éléments `Eq`/`Ord`
 et rendent le type d'élément de l'appelant : `max([3, 1, 2])` est un `int`, `max` sur un `[char]`
 est refusé.
+
+### Interfaces d'indexation (pas encore publié, après 0.7.2)
+
+```typr
+type Index<K, V>    <- interface { `[[`: (Self, K) -> V };      # x[k], x[[k]]
+type Slice<K>       <- interface { `[`: (Self, K) -> Self };    # x[ks]
+type IndexSet<K, V> <- interface { `[[<-`: (Self, K, V) -> Self };   # x[k] <- v
+
+let first <- fn(src: Index<int, T>): T { src[1] };
+```
+
+`T` est lu dans l'implémentation (`first([7, 8])` est un `int`). Un tableau est un `Index<int, T>`,
+un `Slice<[int]>` seulement si sa longueur est inconnue, jamais un `IndexSet`. Un type avec deux
+définitions du même crochet s'indexe directement mais ne satisfait aucune de ces interfaces.
+`{ a[1] }` n'a pas de borne : la fermeture est typée à chaque appel.
 
 ### Interfaces paramétrées
 
