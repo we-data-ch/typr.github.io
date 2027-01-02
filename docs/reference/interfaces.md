@@ -171,6 +171,73 @@ wrong(Point:{ x = 1 });
 The compiler reports the method that disagrees and, when possible, the
 interface instantiation that the concrete type does satisfy.
 
+## Indexing interfaces
+
+*Not yet released, after 0.7.2.*
+
+Brackets are operators, like `+`: a type takes them once it defines the matching
+function, and each one belongs to one standard interface.
+
+| You write | Function to define | Interface |
+|---|---|---|
+| `x[k]`, `x[[k]]` (one element) | `` `[[` `` | `Index<K, V>` |
+| `x[ks]` (`ks` is an array) | `` `[` `` | `Slice<K>` |
+| `x[k] <- v` | `` `[[<-` `` | `IndexSet<K, V>` |
+
+```typr noplayground
+type Stack <- list { items: [int] };
+
+let `[[` <- fn(stk: Stack, pos: int): int { let elems <- stk$items; elems[pos] };
+let `[[<-` <- fn(stk: Stack, pos: int, val: int): Stack {
+  Stack:{ items = set_at(stk$items, pos, val) }
+};
+
+let stk <- Stack:{ items = [1, 2, 3] };
+let top: int <- stk[1];   # calls `[[`
+stk[1] <- 50;             # calls `[[<-`
+print(stk[1]);            # 50
+```
+
+A function can ask for any indexable value. The type of the values is read from
+the implementation, so you do not write it at the call:
+
+```typr noplayground
+let first <- fn(src: Index<int, T>): T { src[1] };
+
+let num: int <- first([7, 8]);          # an array is an `Index<int, T>`
+let txt: char <- first(["a", "b"]);
+```
+
+Use `@Id` to get the caller's type back:
+
+```typr noplayground
+let head_two <- fn(src: Slice<[int]>@A): Slice<[int]>@A { src[1:2] };
+
+let vals: [int] <- [4, 5, 6];
+let res: [int] <- head_two(vals);
+```
+
+What an array provides:
+
+- It is an `Index<int, T>`.
+- It is a `Slice<[int]>` only when its length is unknown (`[int]`): a selection
+  of a `[3, int]` does not have three elements.
+- It is not an `IndexSet`, because R's `[[<-` would grow it with `NA`.
+  `v[i] <- x` on an array itself works (see
+  [Bindings and mutation](./bindings-mutation.md#assigning-an-element)).
+
+A type that defines one bracket twice (by position and by name, say) can still be
+indexed directly, but satisfies none of these interfaces: R could not choose
+between the two definitions.
+
+`x$name` is not an operator you can define. It stays a structural access to a
+field, so a misspelled name is always an error.
+
+A closure such as `{ a[1] }` gets no interface bound. It is typed again at each
+call, with the type of the argument.
+
+---
+
 ## Statistics and machine-learning interfaces
 
 The standard library also declares interfaces for statistics and machine

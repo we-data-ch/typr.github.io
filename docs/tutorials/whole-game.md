@@ -167,7 +167,8 @@ Writing the body as a single expression, `strsplit(x, pat)[[1]]`, confuses the
 parser in the current release. Indexing a call result directly is rejected
 only in tail position of a `fn` body; the same code parses fine anywhere else.
 Two workarounds: bind the result to a variable first, then index it (as shown
-above), or parenthesize the call, `(strsplit(x, pat))[[1]]`.
+above), or parenthesize the call, `(strsplit(x, pat))[[1]]`. This restriction is lifted after 0.7.2 (not yet
+released).
 
 The bug is cataloged as an open, automatically replayed case in the compiler's
 bug catalog (`typr case`, case `0107-call-result-index-in-fn-tail`): every

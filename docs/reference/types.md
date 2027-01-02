@@ -124,6 +124,28 @@ let a <- [true, false, false, true];
 | `df[N]{...}` | `df[N]{ name: char, age: int }` | `df` = short alias for `dataframe` |
 | `Tibble[N]{...}` | `Tibble[3]{ id: int, active: bool }` | requires a `typeconstructor` declaration |
 
+### Indexing
+
+*Not yet released, after 0.7.2.*
+
+`v[2]` is the second **element**, not a vector of length one as in R. `v[1:3]`
+and `v[mask]` select a sub-array, and `v[[2]]` always means one element. `v[-1]`
+is the last element.
+
+An index applies to the whole expression on its left, and can be repeated:
+
+```typr noplayground
+let rec <- list(xs = [1, 2, 3]);
+let two: int <- rec$xs[2];
+let pick: int <- [31, 32, 33][2];
+```
+
+After a call or a literal, glue `[` to it: with a space or a new line in between,
+`[` starts another expression.
+
+Your own types can define the brackets: see
+[Indexing interfaces](./interfaces.md#indexing-interfaces).
+
 ### Dataframes
 
 ```typr

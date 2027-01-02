@@ -80,6 +80,31 @@ TypR has no `<<-` operator. To change a value from inside a function, use a `Sta
 
 ---
 
+## Assigning an element
+
+*Not yet released, after 0.7.2.*
+
+`x[i] <- value` replaces one element of an array. The type of the array does not
+change, and an index out of range is an error: unlike R, TypR never grows the
+array with `NA`.
+
+```typr noplayground
+let vals <- [10, 20, 30];
+vals[1] <- 5;
+vals[-1] <- 7;   # the last element
+print(vals);     # 5 20 7
+
+let rec <- list(xs = [1, 2, 3]);
+rec$xs[2] <- 9;  # through fields too
+```
+
+The target is a variable, its fields, then at most one index. Replacing a
+selection (`vals[1:2] <- [1, 2]`) is rejected (T095). A record field can also be
+written `rec[["xs"]]`.
+
+Your own types accept `x[i] <- value` once they define `` `[[<-` `` (see
+[Indexing interfaces](./interfaces.md#indexing-interfaces)).
+
 ## Shared mutable state
 
 A `State<T>` is a mutable cell holding a value of type `T`. Reassignment gives a variable a new
